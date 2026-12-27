@@ -98,6 +98,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
   const [speedMult, setSpeedMult] = useState(15); // 15x real-time feels electric!
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const sizeRef = useRef({ w: 0, h: 0, dpr: 0 });
   const [dims, setDims] = useState({ w: 720, h: 480 });
 
   useEffect(() => {
@@ -216,12 +217,26 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
 
   const leaderLap = Math.min(maxLap, Math.max(1, standings[0]?.lap || 1));
 
-  // Determine current active race control flag & recent overtakes
+  // Pre-parse timestamps once per session (eliminates ~25,000 Date allocations/sec at 60fps!)
+  const parsedRc = useMemo(
+    () => bundle.raceControl.map((r) => ({ ...r, ms: new Date(r.date).getTime() })),
+    [bundle.raceControl]
+  );
+  const parsedOvertakes = useMemo(
+    () => bundle.overtakes.map((o) => ({ ...o, ms: new Date(o.date).getTime() })),
+    [bundle.overtakes]
+  );
+
+  // Determine current active race control flag & recent overtakes via numeric compare
   const { activeFlag, recentRc, recentOvertakes } = useMemo(() => {
-    const pastRc = bundle.raceControl.filter((r) => new Date(r.date).getTime() <= currentMs);
+    let lastRcIdx = -1;
+    for (let i = 0; i < parsedRc.length; i++) {
+      if (parsedRc[i].ms <= currentMs) lastRcIdx = i;
+      else break;
+    }
     let flag: { label: string; color: string } | null = null;
-    for (let i = pastRc.length - 1; i >= Math.max(0, pastRc.length - 8); i--) {
-      const m = pastRc[i].message.toUpperCase();
+    for (let i = lastRcIdx; i >= Math.max(0, lastRcIdx - 8); i--) {
+      const m = parsedRc[i].message.toUpperCase();
       if (m.includes('RED FLAG')) {
         flag = { label: 'RED FLAG', color: '#ef4444' };
         break;
@@ -239,19 +254,18 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
         break;
       }
     }
-    const overtakes = bundle.overtakes
-      .filter((o) => {
-        const oms = new Date(o.date).getTime();
-        return oms <= currentMs && oms >= currentMs - 45000;
-      })
-      .slice(-4)
-      .reverse();
+    const minOvMs = currentMs - 45000;
+    const overtakes: typeof parsedOvertakes = [];
+    for (let i = parsedOvertakes.length - 1; i >= 0 && overtakes.length < 4; i--) {
+      const o = parsedOvertakes[i];
+      if (o.ms <= currentMs && o.ms >= minOvMs) overtakes.push(o);
+    }
     return {
       activeFlag: flag,
-      recentRc: pastRc[pastRc.length - 1] ?? null,
+      recentRc: lastRcIdx >= 0 ? parsedRc[lastRcIdx] : null,
       recentOvertakes: overtakes,
     };
-  }, [bundle.raceControl, bundle.overtakes, currentMs]);
+  }, [parsedRc, parsedOvertakes, currentMs]);
 
   // Draw all 20 cars on the track canvas
   useEffect(() => {
@@ -261,10 +275,13 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = dims.w * dpr;
-    canvas.height = dims.h * dpr;
-    canvas.style.width = `${dims.w}px`;
-    canvas.style.height = `${dims.h}px`;
+    if (sizeRef.current.w !== dims.w || sizeRef.current.h !== dims.h || sizeRef.current.dpr !== dpr) {
+      canvas.width = dims.w * dpr;
+      canvas.height = dims.h * dpr;
+      canvas.style.width = `${dims.w}px`;
+      canvas.style.height = `${dims.h}px`;
+      sizeRef.current = { w: dims.w, h: dims.h, dpr };
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     ctx.fillStyle = '#0b0b0e';

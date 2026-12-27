@@ -140,6 +140,7 @@ export const TrackMapCanvas: React.FC<TrackMapCanvasProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sizeRef = useRef({ w: 0, h: 0, dpr: 0 });
   const [is3D, setIs3D] = useState(true);
   const [followCar, setFollowCar] = useState(false);
   const [dims, setDims] = useState({ w: 680, h: 460 });
@@ -166,10 +167,13 @@ export const TrackMapCanvas: React.FC<TrackMapCanvasProps> = ({
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = dims.w * dpr;
-    canvas.height = dims.h * dpr;
-    canvas.style.width = `${dims.w}px`;
-    canvas.style.height = `${dims.h}px`;
+    if (sizeRef.current.w !== dims.w || sizeRef.current.h !== dims.h || sizeRef.current.dpr !== dpr) {
+      canvas.width = dims.w * dpr;
+      canvas.height = dims.h * dpr;
+      canvas.style.width = `${dims.w}px`;
+      canvas.style.height = `${dims.h}px`;
+      sizeRef.current = { w: dims.w, h: dims.h, dpr };
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Background radial + subtle telemetry grid

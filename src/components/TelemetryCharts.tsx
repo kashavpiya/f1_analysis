@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AlignedTelemetry, OpenF1Driver } from '../types/f1';
 import { hexToRgba } from '../utils/f1Helpers';
 
@@ -12,19 +12,21 @@ interface TelemetryChartsProps {
   onSeekIdx: (idx: number) => void;
 }
 
+interface TraceSeries {
+  values: number[];
+  color: string;
+  dashed?: boolean;
+  fillAlpha?: number;
+  step?: boolean;
+}
+
 interface TraceCanvasProps {
   height: number;
   label: string;
   unit: string;
   minY: number;
   maxY: number;
-  series: {
-    values: number[];
-    color: string;
-    dashed?: boolean;
-    fillAlpha?: number;
-    step?: boolean;
-  }[];
+  series: TraceSeries[];
   zeroLine?: boolean;
   cursorIdx: number;
   onSeekIdx: (idx: number) => void;
@@ -32,7 +34,14 @@ interface TraceCanvasProps {
   rightTag?: string;
 }
 
-const TraceCanvas: React.FC<TraceCanvasProps> = ({
+/**
+ * High-performance trace canvas:
+ *  - Renders gridlines, axes, and full telemetry curves into a cached offscreen canvas
+ *    ONLY when data/width/height changes.
+ *  - Per 60fps animation frame: 1 blit (drawImage) + cursor hairline + value dots.
+ *  - Only resizes GPU backing store when dimensions or DPR actually change.
+ */
+const TraceCanvas: React.FC<TraceCanvasProps> = React.memo(({
   height,
   label,
   unit,
@@ -47,49 +56,53 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sizeRef = useRef({ w: 0, h: 0, dpr: 0 });
   const [width, setWidth] = useState(800);
   const draggingRef = useRef(false);
+
+  const padL = 44;
+  const padR = 14;
+  const padT = 18;
+  const padB = 14;
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
-      for (const e of entries) setWidth(Math.max(280, Math.floor(e.contentRect.width)));
+      for (const e of entries) {
+        const nextW = Math.max(280, Math.floor(e.contentRect.width));
+        setWidth((prev) => (prev === nextW ? prev : nextW));
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  // Re-render static background layer (grid + series curves) ONLY when series/size changes
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    if (!bgCanvasRef.current) bgCanvasRef.current = document.createElement('canvas');
+    const bg = bgCanvasRef.current;
+    if (bg.width !== width * dpr || bg.height !== height * dpr) {
+      bg.width = width * dpr;
+      bg.height = height * dpr;
+    }
+    const ctx = bg.getContext('2d');
+    if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const padL = 44;
-    const padR = 14;
-    const padT = 18;
-    const padB = 14;
     const cw = width - padL - padR;
     const ch = height - padT - padB;
-
-    ctx.fillStyle = '#0c0c10';
-    ctx.fillRect(0, 0, width, height);
-
     const xOf = (i: number) => padL + (i / Math.max(1, totalPoints - 1)) * cw;
     const yOf = (v: number) => {
       const clamped = Math.max(minY, Math.min(maxY, v));
       return padT + (1 - (clamped - minY) / Math.max(1e-6, maxY - minY)) * ch;
     };
 
-    // Gridlines
+    ctx.fillStyle = '#0c0c10';
+    ctx.fillRect(0, 0, width, height);
+
     ctx.strokeStyle = 'rgba(148,163,184,0.09)';
     ctx.lineWidth = 1;
     ctx.font = '500 9.5px "JetBrains Mono", monospace';
@@ -120,7 +133,6 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
       ctx.setLineDash([]);
     }
 
-    // Series
     series.forEach((s) => {
       ctx.save();
       ctx.beginPath();
@@ -151,8 +163,43 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
       ctx.restore();
     });
 
-    // Cursor line & glowing value dots
-    const cx = xOf(Math.max(0, Math.min(totalPoints - 1, cursorIdx)));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(`${label} (${unit})`, padL + 4, 4);
+  }, [height, label, maxY, minY, series, totalPoints, unit, width, zeroLine]);
+
+  // Fast per-frame composite: blit cached background + draw cursor overlay ONLY
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const bg = bgCanvasRef.current;
+    if (!canvas || !bg) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (sizeRef.current.w !== width || sizeRef.current.h !== height || sizeRef.current.dpr !== dpr) {
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      sizeRef.current = { w: width, h: height, dpr };
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bg, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cw = width - padL - padR;
+    const ch = height - padT - padB;
+    const clampedIdx = Math.max(0, Math.min(totalPoints - 1, cursorIdx));
+    const cx = padL + (clampedIdx / Math.max(1, totalPoints - 1)) * cw;
+    const yOf = (v: number) => {
+      const clamped = Math.max(minY, Math.min(maxY, v));
+      return padT + (1 - (clamped - minY) / Math.max(1e-6, maxY - minY)) * ch;
+    };
+
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -160,9 +207,9 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
     ctx.lineTo(cx, height - padB);
     ctx.stroke();
 
-    series.forEach((s) => {
-      const val = s.values[Math.max(0, Math.min(s.values.length - 1, cursorIdx))];
-      const cy = yOf(val);
+    for (let i = 0; i < series.length; i++) {
+      const s = series[i];
+      const cy = yOf(s.values[clampedIdx] ?? 0);
       ctx.fillStyle = s.color;
       ctx.strokeStyle = '#0c0c10';
       ctx.lineWidth = 1.5;
@@ -170,25 +217,18 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    });
-
-    // Top-left label
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = '700 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(`${label} (${unit})`, padL + 4, 4);
+    }
 
     if (rightTag) {
       ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.font = '700 10px "JetBrains Mono", monospace';
       ctx.fillStyle = '#a1a1aa';
       ctx.fillText(rightTag, width - padR, 4);
     }
-  }, [cursorIdx, height, label, maxY, minY, rightTag, series, totalPoints, unit, width, zeroLine]);
+  }, [cursorIdx, height, maxY, minY, rightTag, series, totalPoints, width]);
 
   const seekFromEvent = (clientX: number, rect: DOMRect) => {
-    const padL = 44;
-    const padR = 14;
     const frac = Math.max(0, Math.min(1, (clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR)));
     onSeekIdx(Math.round(frac * (totalPoints - 1)));
   };
@@ -203,16 +243,14 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
           seekFromEvent(e.clientX, e.currentTarget.getBoundingClientRect());
         }}
         onMouseMove={(e) => {
-          if (draggingRef.current) {
-            seekFromEvent(e.clientX, e.currentTarget.getBoundingClientRect());
-          }
+          if (draggingRef.current) seekFromEvent(e.clientX, e.currentTarget.getBoundingClientRect());
         }}
         onMouseUp={() => (draggingRef.current = false)}
         onMouseLeave={() => (draggingRef.current = false)}
       />
     </div>
   );
-};
+});
 
 export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
   aligned,
@@ -223,20 +261,63 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
   cursorIdx,
   onSeekIdx,
 }) => {
+  // Zero per-frame allocations: extract all series arrays & bounds once per aligned lap
+  const precomputed = useMemo(() => {
+    const speedA = aligned.samplesA.map((s) => s.speed);
+    const speedB = aligned.samplesB.map((s) => s.speed);
+    const thrA = aligned.samplesA.map((s) => s.throttle);
+    const thrB = aligned.samplesB.map((s) => s.throttle);
+    const brkA = aligned.samplesA.map((s) => s.brake);
+    const brkB = aligned.samplesB.map((s) => s.brake);
+    const gearA = aligned.samplesA.map((s) => s.gear);
+    const gearB = aligned.samplesB.map((s) => s.gear);
+
+    let minSpd = Infinity;
+    for (let i = 0; i < speedA.length; i++) {
+      if (speedA[i] < minSpd) minSpd = speedA[i];
+      if (speedB[i] < minSpd) minSpd = speedB[i];
+    }
+    let maxD = 0.25;
+    for (let i = 0; i < aligned.delta.length; i++) {
+      const a = Math.abs(aligned.delta[i]);
+      if (a > maxD) maxD = a;
+    }
+
+    return {
+      minSpeed: Math.max(40, minSpd - 15),
+      maxDelta: maxD * 1.1,
+      speedSeries: [
+        { values: speedA, color: colorA, fillAlpha: 0.08 },
+        { values: speedB, color: colorB, fillAlpha: 0.06 },
+      ] as TraceSeries[],
+      deltaSeriesA: [{ values: aligned.delta, color: colorA, fillAlpha: 0.16 }] as TraceSeries[],
+      deltaSeriesB: [{ values: aligned.delta, color: colorB, fillAlpha: 0.16 }] as TraceSeries[],
+      thrSeries: [
+        { values: thrA, color: colorA, fillAlpha: 0.12 },
+        { values: thrB, color: colorB, dashed: true },
+      ] as TraceSeries[],
+      brkSeries: [
+        { values: brkA, color: colorA, fillAlpha: 0.18 },
+        { values: brkB, color: colorB, dashed: true },
+      ] as TraceSeries[],
+      gearSeries: [
+        { values: gearA, color: colorA, step: true },
+        { values: gearB, color: colorB, step: true, dashed: true },
+      ] as TraceSeries[],
+    };
+  }, [aligned, colorA, colorB]);
+
   const n = aligned.samplesA.length;
-  const maxDelta = Math.max(0.25, ...aligned.delta.map((d) => Math.abs(d))) * 1.1;
-  const sa = aligned.samplesA[Math.min(n - 1, Math.max(0, cursorIdx))];
-  const sb = aligned.samplesB[Math.min(n - 1, Math.max(0, cursorIdx))];
-  const curDelta = aligned.delta[Math.min(n - 1, Math.max(0, cursorIdx))];
+  const idx = Math.min(n - 1, Math.max(0, cursorIdx));
+  const sa = aligned.samplesA[idx];
+  const sb = aligned.samplesB[idx];
+  const curDelta = aligned.delta[idx];
 
   return (
     <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div className="panel-header" style={{ marginBottom: 2 }}>
         <div>
-          <div className="panel-title">
-            <span className="accent-bar" />
-            <span>Synchronized Telemetry Channels</span>
-          </div>
+          <div className="panel-title">Synchronized telemetry channels</div>
           <div className="panel-sub">Drag across any trace to scrub both F1 cars live</div>
         </div>
         <div className="mono" style={{ fontSize: 11, display: 'flex', gap: 12 }}>
@@ -245,11 +326,10 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
         </div>
       </div>
 
-      {/* Mini-Sector Dominance Strip (24 micro-sectors) */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span className="mono" style={{ fontSize: 9.5, color: '#71717a', letterSpacing: '0.08em' }}>
-            24 MINI-SECTOR BATTLE MAP (CLICK TO JUMP)
+          <span className="mono" style={{ fontSize: 9.5, color: '#71717a', letterSpacing: '0.06em' }}>
+            24 mini-sector battle map
           </span>
           <span className="mono" style={{ fontSize: 9.5, color: '#a1a1aa' }}>
             {Math.round(sa.distMeters)}m / {Math.round(aligned.trackLength)}m
@@ -282,13 +362,10 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
         height={132}
         label="SPEED"
         unit="KM/H"
-        minY={Math.max(40, Math.min(...aligned.samplesA.map((s) => s.speed), ...aligned.samplesB.map((s) => s.speed)) - 15)}
+        minY={precomputed.minSpeed}
         maxY={aligned.maxSpeed + 12}
-        series={[
-          { values: aligned.samplesA.map((s) => s.speed), color: colorA, fillAlpha: 0.08 },
-          { values: aligned.samplesB.map((s) => s.speed), color: colorB, fillAlpha: 0.06 },
-        ]}
-        cursorIdx={cursorIdx}
+        series={precomputed.speedSeries}
+        cursorIdx={idx}
         onSeekIdx={onSeekIdx}
         totalPoints={n}
         rightTag={`${driverA.name_acronym} ${Math.round(sa.speed)}  |  ${driverB.name_acronym} ${Math.round(sb.speed)}`}
@@ -298,11 +375,11 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
         height={104}
         label={`DELTA (${driverA.name_acronym} - ${driverB.name_acronym})`}
         unit="SEC · ↓ AHEAD"
-        minY={-maxDelta}
-        maxY={maxDelta}
+        minY={-precomputed.maxDelta}
+        maxY={precomputed.maxDelta}
         zeroLine
-        series={[{ values: aligned.delta, color: curDelta <= 0 ? colorA : colorB, fillAlpha: 0.16 }]}
-        cursorIdx={cursorIdx}
+        series={curDelta <= 0 ? precomputed.deltaSeriesA : precomputed.deltaSeriesB}
+        cursorIdx={idx}
         onSeekIdx={onSeekIdx}
         totalPoints={n}
         rightTag={`${curDelta <= 0 ? driverA.name_acronym : driverB.name_acronym} ahead by ${Math.abs(curDelta).toFixed(3)}s`}
@@ -315,11 +392,8 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
           unit="%"
           minY={0}
           maxY={105}
-          series={[
-            { values: aligned.samplesA.map((s) => s.throttle), color: colorA, fillAlpha: 0.12 },
-            { values: aligned.samplesB.map((s) => s.throttle), color: colorB, dashed: true },
-          ]}
-          cursorIdx={cursorIdx}
+          series={precomputed.thrSeries}
+          cursorIdx={idx}
           onSeekIdx={onSeekIdx}
           totalPoints={n}
           rightTag={`${Math.round(sa.throttle)}% | ${Math.round(sb.throttle)}%`}
@@ -330,11 +404,8 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
           unit="%"
           minY={0}
           maxY={105}
-          series={[
-            { values: aligned.samplesA.map((s) => s.brake), color: colorA, fillAlpha: 0.18 },
-            { values: aligned.samplesB.map((s) => s.brake), color: colorB, dashed: true },
-          ]}
-          cursorIdx={cursorIdx}
+          series={precomputed.brkSeries}
+          cursorIdx={idx}
           onSeekIdx={onSeekIdx}
           totalPoints={n}
           rightTag={`${Math.round(sa.brake)}% | ${Math.round(sb.brake)}%`}
@@ -347,11 +418,8 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
         unit="1–8"
         minY={0}
         maxY={8.5}
-        series={[
-          { values: aligned.samplesA.map((s) => s.gear), color: colorA, step: true },
-          { values: aligned.samplesB.map((s) => s.gear), color: colorB, step: true, dashed: true },
-        ]}
-        cursorIdx={cursorIdx}
+        series={precomputed.gearSeries}
+        cursorIdx={idx}
         onSeekIdx={onSeekIdx}
         totalPoints={n}
         rightTag={`G${sa.gear} | G${sb.gear}`}
