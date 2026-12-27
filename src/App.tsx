@@ -135,6 +135,16 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  // Keep browser tab title crisp & contextual per route and loaded Grand Prix
+  useEffect(() => {
+    const viewTitle = ROUTE_META[activeTab].title;
+    if (bundle) {
+      document.title = `${viewTitle} · ${bundle.session.year} ${bundle.session.country_name} GP — Apex`;
+    } else {
+      document.title = 'Apex — Formula 1 Telemetry Studio';
+    }
+  }, [activeTab, bundle]);
+
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
