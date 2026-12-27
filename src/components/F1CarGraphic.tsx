@@ -26,7 +26,7 @@ interface F1CarGraphicProps {
  *  - Speed drives slipstream airflow streaks & floor sparks
  *  - Tyre sidewall ring reflects real stint compound (S/M/H/I/W)
  */
-export const F1CarGraphic: React.FC<F1CarGraphicProps> = ({
+export const F1CarGraphic: React.FC<F1CarGraphicProps> = React.memo(({
   teamColor,
   driverNumber,
   compound = 'MEDIUM',
@@ -377,10 +377,10 @@ export const F1CarGraphic: React.FC<F1CarGraphicProps> = ({
       />
     </svg>
   );
-};
+});
 
 /** Compact horizontal side-profile miniature F1 silhouette for drag-gap bar */
-export const MiniF1Silhouette: React.FC<{ color: string; flip?: boolean; width?: number }> = ({
+export const MiniF1Silhouette: React.FC<{ color: string; flip?: boolean; width?: number }> = React.memo(({
   color,
   flip = false,
   width = 48,
@@ -401,4 +401,4 @@ export const MiniF1Silhouette: React.FC<{ color: string; flip?: boolean; width?:
     <circle cx="15" cy="14" r="4.3" fill="#111318" stroke="#64748b" strokeWidth="1" />
     <circle cx="48" cy="14.5" r="3.9" fill="#111318" stroke="#64748b" strokeWidth="1" />
   </svg>
-);
+));

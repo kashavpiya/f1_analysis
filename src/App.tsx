@@ -150,7 +150,29 @@ export const App: React.FC = () => {
     let cancelled = false;
     loadSnapshotCore()
       .then((core) => {
-        if (!cancelled) setBundle(core);
+        if (cancelled) return;
+        setBundle(core);
+        // Idle prefetch BattleView chunk + laps/strategy so clicking Telemetry feels 0ms!
+        const ric = (globalThis as typeof globalThis & { requestIdleCallback?: (fn: () => void) => number }).requestIdleCallback;
+        const idle = (cb: () => void) => (ric ? ric(cb) : globalThis.setTimeout(cb, 450));
+        idle(() => {
+          void import('./components/BattleView');
+          void Promise.all([
+            ensureBundlePart(core, 'laps'),
+            ensureBundlePart(core, 'strategy'),
+          ]).then(([lapsPatch, stratPatch]) => {
+            if (cancelled) return;
+            setBundle((prev) => {
+              if (!prev || prev.session.session_key !== core.session.session_key) return prev;
+              return {
+                ...prev,
+                ...lapsPatch,
+                ...stratPatch,
+                loadedParts: { ...prev.loadedParts, ...lapsPatch.loadedParts, ...stratPatch.loadedParts },
+              };
+            });
+          }).catch(() => {});
+        });
       })
       .catch((err) => {
         if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load initial session');

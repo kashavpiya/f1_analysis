@@ -188,6 +188,7 @@ const CornerCanvas: React.FC<{
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sizeRef = useRef({ w: 0, h: 0, dpr: 0 });
   const [dims, setDims] = useState({ w: 720, h: 430 });
   const projARef = useRef<{ x: number; y: number; i: number }[]>([]);
 
@@ -212,10 +213,13 @@ const CornerCanvas: React.FC<{
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = dims.w * dpr;
-    canvas.height = dims.h * dpr;
-    canvas.style.width = `${dims.w}px`;
-    canvas.style.height = `${dims.h}px`;
+    if (sizeRef.current.w !== dims.w || sizeRef.current.h !== dims.h || sizeRef.current.dpr !== dpr) {
+      canvas.width = dims.w * dpr;
+      canvas.height = dims.h * dpr;
+      canvas.style.width = `${dims.w}px`;
+      canvas.style.height = `${dims.h}px`;
+      sizeRef.current = { w: dims.w, h: dims.h, dpr };
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Background + telemetry grid
