@@ -1,30 +1,26 @@
-# APEXWALL — Formula 1 Telemetry & Race Engineering Studio
+# Apex — Formula 1 Telemetry Studio
 
-A broadcast-grade Formula 1 telemetry, strategy, and race replay studio powered by the live [OpenF1 API](https://openf1.org/) (2023–2026 Race, Sprint, and Qualifying sessions).
+A fast, modern Formula 1 telemetry, corner analysis, strategy, and race replay studio powered by the live [OpenF1 API](https://openf1.org/) (2023–2026 Race, Sprint, and Qualifying sessions).
 
-> Replaces the legacy 2024 React/Chart.js 3-bar sector comparison app with a real-time **Vite + TypeScript + React 18** pit-wall dashboard featuring animated top-down F1 car X-Ray rigs, 3D GPS elevation track maps, full 20-car race replay, strategy Gantt charts, and real team radio playback.
+> Complete rebuild of the legacy CRA/Chart.js 3-bar comparison app into a code-split **Vite + TypeScript + React 18** studio with an obsidian frosted-glass interface, lazy route loading, persistent IndexedDB caching, and animated Canvas/SVG car graphics.
 
-## Highlights
+## Workspaces
 
-- **Live Twin F1 Car X-Ray Rig (`F1CarGraphic` + `CarXRayHUD`)**
-  - Precision multi-layer top-down vector F1 car driven live by OpenF1 `car_data` & GPS curvature
-  - Dynamic **front-wheel steering deflection**, **molten brake-disc heat glow**, **animated DRS rear wing flap + cyan airflow vortices**, **exhaust power plume**, **underfloor sparks**, **15-LED shift light bar**, **real-time G-Force traction circle**, **tyre compound rings**, and a **drag-race relative gap visualizer** (seconds, meters & car lengths)
-- **3D GPS Track Map & Live Dual-Car Replay (`TrackMapCanvas`)**
-  - True OpenF1 `(x, y, z)` circuit coordinates with toggleable **3D elevation extrusion** and **Follow Battle Camera**
-  - Color modes: **Battle Dominance**, **Speed Heatmap**, **Braking / Full-Throttle Zones**, and **Elevation**
-  - Click anywhere on the track (or corner jump chips `T1..T8`) to scrub both F1 cars to that exact point
-- **Synchronized Multi-Channel Telemetry (`TelemetryCharts`)**
-  - Interactive Speed, Time Delta, Throttle, Brake, and Gear traces + clickable **24 Mini-Sector Battle Strip** with shared crosshair scrubbing
-- **Full 20-Car Race Replay (`RaceReplayView`)**
-  - Entire Grand Prix animated across the real GPS circuit from real OpenF1 lap timestamps, pit stops, stints, overtakes, and Safety Car / VSC / Red Flag alerts + live FIA timing tower
-- **Strategy & Tyres (`StrategyView`)**
-  - Compound stint Gantt matrix, clean-lap pace degradation curves, pit stop leaderboard, and lap-by-lap position evolution chart
-- **Head-to-Head & Sectors (`HeadToHeadView`)**
-  - Upgraded sector/mini-sector matrix with official purple/green/yellow coding, theoretical best laps, speed traps (`I1`, `I2`, `ST`), consistency `σ`, clickable lap-by-lap delta bars, and weather evolution
-- **Race Control & Team Radio (`RaceControlView`)**
-  - Searchable feed of flags, incidents, overtakes, and **playable real Formula 1 team radio MP3 clips**
-- **Instant First Paint + Live 2023–2026 Switching**
-  - Ships with a real bundled snapshot of the **2024 Austrian Grand Prix** (including **VER vs NOR Lap 64 Clash**, Lap 63, Lap 55, Lap 10, and **RUS vs PIA Lap 68**), plus live switching to any 2023–2026 Race, Sprint, or Qualifying session directly via OpenF1 with rate-limit queueing and in-memory caching.
+- **Overview (`#/`)** — Minimal race hero, circuit outline preview, podium chips, weather, and quick-launch Bento grid.
+- **Telemetry Battle (`#/battle`)** — Live 60fps dual-car replay (isolated inside `BattleView.tsx` so the shell never re-renders during playback), 3D GPS elevation track map, animated top-down SVG F1 car X-Ray rigs (steering, brake heat glow, DRS flap, sparks, 15-LED shift lights, G-force circle, drag-race gap strip), synchronized Speed/Delta/Throttle/Brake/Gear traces, 24 mini-sectors, and optional Web Audio V6 engine synth (`Mute`/`SFX`).
+- **Corner Lab (`#/corners`)** — Zoomed auto-rotated racing-line canvas with apex kerbs, braking/apex/100%-throttle callout pins, `Lines` vs `Brake/Thr` and `Δ ×2.5` offset modes, slow-motion F1 car playback, driving-style tags, 5 corner traces, lap-wide Driving Style DNA bars, and clickable `T1..Tn` cheat sheet.
+- **Race Replay (`#/replay`)** — Full-grid 20-car animation driven by real OpenF1 lap timestamps, pit stops, overtakes, and Safety Car / VSC / Red Flag alerts with a clickable live timing tower.
+- **Strategy & Tyres (`#/strategy`)** — Compound stint Gantt matrix, clean-lap pace degradation curves, inverted pit stop leaderboard, position evolution chart, full-field median clean-lap pace box plot, and physics-seeded **Pit Strategy & Undercut Simulator** with optimal stop solver.
+- **Compare (`#/compare`)** — Driver headshots, best/theoretical laps, consistency `σ`, speed traps (`I1`, `I2`, `ST`), official purple/green/yellow mini-sectors, outlier-capped lap-by-lap delta bars, and weather evolution.
+- **Race Control (`#/control`)** — Searchable flags, incidents, overtakes, and real Formula 1 MP3 team radio clips in a custom dark waveform audio player.
+
+## Performance Highlights
+
+- **Initial app JS (gzip)**: `14.22 kB` (`+43.23 kB` vendor chunk)
+- **Initial snapshot payload (gzip)**: `4.7 kB` (`public/data/austria2024/core.json`)
+- **Route-level code splitting**: 7 lazy JS chunks loaded on demand via hash routing
+- **Route-lazy OpenF1 data + IndexedDB cache + parallel `Promise.all` fetching**
+- **Lightweight AVIF driver headshots** (`loading="lazy" decoding="async"`)
 
 ## Run Locally
 
@@ -42,7 +38,8 @@ npm run build
 npm run preview
 ```
 
-## Keyboard Shortcuts (Telemetry Battle)
+## Shortcuts
 
-- `Space` — Play / Pause replay
+- `⌘K` / `Ctrl+K` — Open Quick Command Palette
+- `Space` — Play / Pause telemetry playback
 - `←` / `→` — Step telemetry cursor backward / forward
