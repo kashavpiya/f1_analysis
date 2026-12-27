@@ -192,7 +192,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="panel-header" style={{ marginBottom: 12 }}>
             <div>
               <div className="panel-title">Live car telemetry</div>
-              <div className="panel-sub">Steering, brake heat, DRS, G-force &amp; gap</div>
+              <div className="panel-sub">
+                Steering, brake heat, {aligned.hasDrsData ? 'DRS' : 'active aero'}, G-force &amp; gap
+              </div>
             </div>
             <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
               Lap {selectedLap}

@@ -788,8 +788,13 @@ body {
 }
 
 /* ---------- RESPONSIVE (TABLET & MOBILE ONE-UI STYLE) ---------- */
+@media (max-width: 1240px) {
+  .battle-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 960px) {
-  .battle-grid,
   .overview-hero {
     grid-template-columns: 1fr;
   }

@@ -241,6 +241,32 @@ export async function fetchSessions(year: number, sessionName: string): Promise<
   return filtered;
 }
 
+/**
+ * Dynamically finds the most recent completed Grand Prix Race from OpenF1.
+ * Checks the current calendar year first, then falls back to the previous year
+ * during off-season months (Jan–Feb).
+ */
+export async function fetchLatestRaceSession(): Promise<OpenF1Session | null> {
+  const nowMs = Date.now();
+  const currentYear = new Date().getFullYear();
+  for (const y of [currentYear, currentYear - 1, currentYear - 2]) {
+    if (y < 2023) break;
+    try {
+      const list = await fetchSessions(y, 'Race');
+      const completed = list.filter((s) => {
+        const endMs = s.date_end ? new Date(s.date_end).getTime() : new Date(s.date_start).getTime() + 7200_000;
+        return endMs <= nowMs;
+      });
+      if (completed.length > 0) {
+        return completed[completed.length - 1];
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 /** Super-fast live session init: fetches ONLY drivers + results + laps in parallel! */
 export async function fetchSessionCore(
   session: OpenF1Session,

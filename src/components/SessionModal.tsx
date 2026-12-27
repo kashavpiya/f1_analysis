@@ -4,7 +4,11 @@ import type { OpenF1Session } from '../types/f1';
 import { fetchSessions } from '../services/openf1';
 import { getShortCountryCode } from '../utils/f1Helpers';
 
-const YEARS = [2026, 2025, 2024, 2023];
+const CURRENT_YEAR = new Date().getFullYear();
+const YEARS = Array.from(
+  { length: Math.max(1, CURRENT_YEAR - 2023 + 1) },
+  (_, i) => CURRENT_YEAR - i
+);
 const SESSION_TYPES = ['Race', 'Qualifying', 'Sprint'];
 
 interface SessionModalProps {
