@@ -123,12 +123,12 @@ export interface OpenF1TeamRadio {
 
 export interface SlimCarData {
   t: string;
-  s: number; // speed km/h
-  th: number; // throttle 0-100
-  b: number; // brake 0-100
-  g: number; // gear 0-8
-  r: number; // rpm
-  d: number | null; // drs (0-14, >=10 active, null on 2026)
+  s: number;
+  th: number;
+  b: number;
+  g: number;
+  r: number;
+  d: number | null;
 }
 
 export interface SlimLocation {
@@ -164,16 +164,21 @@ export interface SessionBundle {
   telemetry: Record<string, DriverLapTelemetry>;
   trackOutline: TrackPoint[];
   isSnapshot?: boolean;
+  loadedParts?: {
+    laps?: boolean;
+    strategy?: boolean;
+    events?: boolean;
+  };
 }
 
 export interface TelemetrySample {
   idx: number;
-  normDist: number; // 0..1
+  normDist: number;
   distMeters: number;
-  elapsed: number; // seconds from lap start
+  elapsed: number;
   speed: number;
   throttle: number;
-  brake: number; // normalized 0..100
+  brake: number;
   gear: number;
   rpm: number;
   drs: number | null;
@@ -181,18 +186,16 @@ export interface TelemetrySample {
   x: number;
   y: number;
   z: number;
-  heading: number; // radians
-  steerAngle: number; // -1..1 derived from curvature
-  latG: number; // lateral G estimate
-  lonG: number; // longitudinal G estimate
+  heading: number;
+  steerAngle: number;
+  latG: number;
+  lonG: number;
 }
 
 export interface AlignedTelemetry {
   samplesA: TelemetrySample[];
   samplesB: TelemetrySample[];
-  /** delta[i] = timeA - timeB at normDist i (negative => A ahead/faster) */
   delta: number[];
-  /** trackLengthMeters estimate from GPS */
   trackLength: number;
   lapDurationA: number;
   lapDurationB: number;
@@ -214,5 +217,5 @@ export interface AlignedTelemetry {
   }[];
 }
 
-export type AppTab = 'battle' | 'corners' | 'replay' | 'strategy' | 'h2h' | 'control';
+export type AppTab = 'overview' | 'battle' | 'corners' | 'replay' | 'strategy' | 'h2h' | 'control';
 export type TrackColorMode = 'dominance' | 'speed' | 'braking' | 'elevation';

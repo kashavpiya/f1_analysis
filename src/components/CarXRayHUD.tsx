@@ -63,10 +63,10 @@ const GForceCircle: React.FC<{ latG: number; lonG: number; color: string }> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
       <svg viewBox="0 0 64 64" width={60} height={60}>
-        <circle cx={cx} cy={cy} r={rMax} fill="#0a0d14" stroke="#252e42" strokeWidth="1.2" />
-        <circle cx={cx} cy={cy} r={rMax * 0.5} fill="none" stroke="#1e2536" strokeWidth="0.9" strokeDasharray="2 2" />
-        <line x1={cx - rMax} y1={cy} x2={cx + rMax} y2={cy} stroke="#1e2536" strokeWidth="0.9" />
-        <line x1={cx} y1={cy - rMax} x2={cx} y2={cy + rMax} stroke="#1e2536" strokeWidth="0.9" />
+        <circle cx={cx} cy={cy} r={rMax} fill="#0a0d14" stroke="rgba(255,255,255,0.12)" strokeWidth="1.2" />
+        <circle cx={cx} cy={cy} r={rMax * 0.5} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.9" strokeDasharray="2 2" />
+        <line x1={cx - rMax} y1={cy} x2={cx + rMax} y2={cy} stroke="rgba(255,255,255,0.08)" strokeWidth="0.9" />
+        <line x1={cx} y1={cy - rMax} x2={cx} y2={cy + rMax} stroke="rgba(255,255,255,0.08)" strokeWidth="0.9" />
         <line x1={cx} y1={cy} x2={cx + dx} y2={cy + dy} stroke={color} strokeWidth="2" strokeOpacity="0.6" />
         <circle
           cx={cx + dx}
@@ -76,7 +76,7 @@ const GForceCircle: React.FC<{ latG: number; lonG: number; color: string }> = ({
           style={{ filter: `drop-shadow(0 0 6px ${color})` }}
         />
       </svg>
-      <span className="mono" style={{ fontSize: 10, color: '#9aa5bb' }}>
+      <span className="mono" style={{ fontSize: 10, color: '#a1a1aa' }}>
         {totalG.toFixed(1)}G
       </span>
     </div>
@@ -107,7 +107,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
     <div
       style={{
         background: `linear-gradient(180deg, ${hexToRgba(color, 0.12)} 0%, rgba(12,15,23,0.95) 55%)`,
-        border: `1px solid ${isAhead ? hexToRgba(color, 0.7) : '#202737'}`,
+        border: `1px solid ${isAhead ? hexToRgba(color, 0.7) : 'rgba(255,255,255,0.08)'}`,
         borderRadius: 12,
         padding: '10px 12px 12px',
         display: 'flex',
@@ -125,7 +125,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
               <span className="display" style={{ fontSize: 20, fontWeight: 800, lineHeight: 1 }}>
                 {driver.name_acronym}
               </span>
-              <span className="mono" style={{ fontSize: 11, color: '#9aa5bb' }}>
+              <span className="mono" style={{ fontSize: 11, color: '#a1a1aa' }}>
                 #{driver.driver_number}
               </span>
               {isAhead && (
@@ -144,7 +144,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
                 </span>
               )}
             </div>
-            <div style={{ fontSize: 10, color: '#7e8aa3', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 130 }}>
+            <div style={{ fontSize: 10, color: '#8e8e93', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 130 }}>
               {driver.team_name}
             </div>
           </div>
@@ -153,7 +153,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
           <span className="tyre-ring" style={{ color: cMeta.ring, width: 22, height: 22, fontSize: 11 }}>
             {cMeta.short}
           </span>
-          <span className="mono" style={{ fontSize: 10, color: '#9aa5bb' }}>
+          <span className="mono" style={{ fontSize: 10, color: '#a1a1aa' }}>
             {age}L
           </span>
         </div>
@@ -181,7 +181,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
               }}
             />
           </div>
-          <span className="mono" style={{ fontSize: 9, color: '#9aa5bb' }}>{Math.round(sample.brake)}</span>
+          <span className="mono" style={{ fontSize: 9, color: '#a1a1aa' }}>{Math.round(sample.brake)}</span>
         </div>
 
         {/* Car Rig */}
@@ -219,7 +219,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
               }}
             />
           </div>
-          <span className="mono" style={{ fontSize: 9, color: '#9aa5bb' }}>{Math.round(sample.throttle)}</span>
+          <span className="mono" style={{ fontSize: 9, color: '#a1a1aa' }}>{Math.round(sample.throttle)}</span>
         </div>
       </div>
 
@@ -230,9 +230,9 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
             <span className="mono" style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: '#fff' }}>
               {Math.round(sample.speed)}
             </span>
-            <span className="mono" style={{ fontSize: 10, color: '#7e8aa3' }}>KM/H</span>
+            <span className="mono" style={{ fontSize: 10, color: '#8e8e93' }}>KM/H</span>
           </div>
-          <div className="mono" style={{ fontSize: 10.5, color: '#9aa5bb', marginTop: 2 }}>
+          <div className="mono" style={{ fontSize: 10.5, color: '#a1a1aa', marginTop: 2 }}>
             {Math.round(sample.rpm).toLocaleString()} RPM
           </div>
         </div>
@@ -244,7 +244,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
               width: 34,
               height: 34,
               borderRadius: 8,
-              background: '#080b12',
+              background: '#0b0b0e',
               border: `1.5px solid ${hexToRgba(color, 0.7)}`,
               display: 'grid',
               placeItems: 'center',
@@ -275,7 +275,7 @@ const SingleCarCard: React.FC<SingleCarCardProps> = ({
                     ? '#334155'
                     : 'rgba(168,85,247,0.4)'
               }`,
-              color: sample.drsActive ? '#7dd3fc' : hasDrsData ? '#64748b' : '#c084fc',
+              color: sample.drsActive ? '#7dd3fc' : hasDrsData ? '#71717a' : '#c084fc',
             }}
           >
             {hasDrsData ? (sample.drsActive ? 'DRS ON' : 'DRS') : 'AERO'}
@@ -340,14 +340,14 @@ export const CarXRayHUD: React.FC<CarXRayHUDProps> = ({
       {/* Live Drag-Race Relative Gap Strip */}
       <div
         style={{
-          background: '#090c13',
-          border: '1px solid #202737',
+          background: '#0c0c10',
+          border: '1px solid rgba(255,255,255,0.08)',
           borderRadius: 11,
           padding: '8px 14px 10px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <span className="mono" style={{ fontSize: 10, color: '#7e8aa3', letterSpacing: '0.08em' }}>
+          <span className="mono" style={{ fontSize: 10, color: '#8e8e93', letterSpacing: '0.08em' }}>
             RELATIVE GAP VISUALIZER · 1 CAR = 5.6M
           </span>
           <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: leaderColor }}>

@@ -47,8 +47,8 @@ const RadioAudioPlayer: React.FC<{ src: string; color: string }> = ({ src, color
         gap: 9,
         padding: '6px 9px',
         borderRadius: 8,
-        background: '#070a10',
-        border: `1px solid ${playing ? color : '#232c40'}`,
+        background: '#0c0c10',
+        border: `1px solid ${playing ? color : 'rgba(255,255,255,0.12)'}`,
       }}
     >
       <audio
@@ -114,7 +114,7 @@ const RadioAudioPlayer: React.FC<{ src: string; color: string }> = ({ src, color
                 flex: 1,
                 height: `${h}%`,
                 borderRadius: 2,
-                background: active ? color : playing ? '#334155' : '#232c40',
+                background: active ? color : playing ? '#334155' : 'rgba(255,255,255,0.12)',
                 transition: 'background 120ms ease',
               }}
             />
@@ -122,7 +122,7 @@ const RadioAudioPlayer: React.FC<{ src: string; color: string }> = ({ src, color
         })}
       </div>
 
-      <span className="mono" style={{ fontSize: 10, color: error ? '#fca5a5' : '#9aa5bb', minWidth: 34, textAlign: 'right' }}>
+      <span className="mono" style={{ fontSize: 10, color: error ? '#fca5a5' : '#a1a1aa', minWidth: 34, textAlign: 'right' }}>
         {error ? 'ERR' : duration > 0 ? `${fmt(current)}` : 'MP3'}
       </span>
     </div>
@@ -234,14 +234,14 @@ export const RaceControlView: React.FC<RaceControlViewProps> = ({ bundle }) => {
               ))}
             </div>
             <div style={{ position: 'relative' }}>
-              <Search size={12} color="#64748b" style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)' }} />
+              <Search size={12} color="#71717a" style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search driver / penalty..."
                 style={{
-                  background: '#0b0f18',
-                  border: '1px solid #263044',
+                  background: '#101014',
+                  border: '1px solid rgba(255,255,255,0.12)',
                   borderRadius: 7,
                   color: '#f1f5f9',
                   padding: '5px 8px 5px 25px',
@@ -264,8 +264,8 @@ export const RaceControlView: React.FC<RaceControlViewProps> = ({ bundle }) => {
                 gap: 5,
                 padding: '9px 12px',
                 borderRadius: 9,
-                background: '#0b0f18',
-                border: '1px solid #1e2536',
+                background: '#101014',
+                border: '1px solid rgba(255,255,255,0.08)',
                 borderLeft: `3px solid ${ev.color}`,
               }}
             >
@@ -284,7 +284,7 @@ export const RaceControlView: React.FC<RaceControlViewProps> = ({ bundle }) => {
                   {ev.type === 'flag' ? <Flag size={11} /> : ev.type === 'overtake' ? <Zap size={11} /> : <Radio size={11} />}
                   {ev.title}
                 </span>
-                <span className="mono" style={{ fontSize: 10, color: '#64748b' }}>
+                <span className="mono" style={{ fontSize: 10, color: '#71717a' }}>
                   {ev.lap ? `L${ev.lap} · ` : ''}
                   {formatRaceClock(ev.date)} UTC
                 </span>
@@ -332,7 +332,7 @@ export const RaceControlView: React.FC<RaceControlViewProps> = ({ bundle }) => {
                     <span className="display" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
                       {drv?.name_acronym || `#${tr.driver_number}`} <span style={{ color: col, fontSize: 12 }}>#{tr.driver_number}</span>
                     </span>
-                    <span className="mono" style={{ fontSize: 10, color: '#9aa5bb' }}>
+                    <span className="mono" style={{ fontSize: 10, color: '#a1a1aa' }}>
                       {formatRaceClock(tr.date)}
                     </span>
                   </div>

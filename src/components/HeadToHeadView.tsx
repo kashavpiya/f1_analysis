@@ -115,7 +115,7 @@ export const HeadToHeadView: React.FC<HeadToHeadViewProps> = ({
           }}
         >
           {avatar ? (
-            <img src={avatar} alt={drv.full_name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
+            <img src={avatar} alt={drv.full_name} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
           ) : (
             <span className="display" style={{ fontSize: 30, fontWeight: 800, color }}>{drv.name_acronym}</span>
           )}
@@ -145,15 +145,15 @@ export const HeadToHeadView: React.FC<HeadToHeadViewProps> = ({
         </div>
         <div className="stat-box">
           <div className="stat-label">Speed Trap</div>
-          <div className="stat-value" style={{ fontSize: 15 }}>{sum.topSpeed || '—'} <span style={{ fontSize: 10, color: '#64748b' }}>km/h</span></div>
+          <div className="stat-value" style={{ fontSize: 15 }}>{sum.topSpeed || '—'} <span style={{ fontSize: 10, color: '#71717a' }}>km/h</span></div>
         </div>
         <div className="stat-box">
           <div className="stat-label">Trap I1</div>
-          <div className="stat-value" style={{ fontSize: 15 }}>{sum.i1Max || '—'} <span style={{ fontSize: 10, color: '#64748b' }}>km/h</span></div>
+          <div className="stat-value" style={{ fontSize: 15 }}>{sum.i1Max || '—'} <span style={{ fontSize: 10, color: '#71717a' }}>km/h</span></div>
         </div>
         <div className="stat-box">
           <div className="stat-label">Trap I2</div>
-          <div className="stat-value" style={{ fontSize: 15 }}>{sum.i2Max || '—'} <span style={{ fontSize: 10, color: '#64748b' }}>km/h</span></div>
+          <div className="stat-value" style={{ fontSize: 15 }}>{sum.i2Max || '—'} <span style={{ fontSize: 10, color: '#71717a' }}>km/h</span></div>
         </div>
       </div>
     </div>
@@ -171,7 +171,7 @@ export const HeadToHeadView: React.FC<HeadToHeadViewProps> = ({
         <div className="panel-header">
           <div>
             <div className="panel-title">
-              <Timer size={16} color="#e10600" />
+              <Timer size={16} color="#f5f5f7" />
               <span>Lap {selectedLap} Sector & Official Mini-Sector Matrix</span>
             </div>
             <div className="panel-sub">Purple = overall best · Green = personal best · Yellow = slower · Blue = pit lane</div>
@@ -262,7 +262,7 @@ export const HeadToHeadView: React.FC<HeadToHeadViewProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 150, padding: '8px 6px', background: '#090c14', borderRadius: 9, border: '1px solid #1e2536', overflowX: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 150, padding: '8px 6px', background: '#0c0c10', borderRadius: 9, border: '1px solid rgba(255,255,255,0.08)', overflowX: 'auto' }}>
           {lapDeltas.map((ld) => {
             const aFaster = ld.delta <= 0;
             const clipped = Math.abs(ld.delta) > maxAbsDelta;
@@ -312,7 +312,7 @@ export const HeadToHeadView: React.FC<HeadToHeadViewProps> = ({
               <Thermometer size={16} color="#f97316" />
               <span>Track & Atmospheric Conditions</span>
             </div>
-            <div className="mono" style={{ fontSize: 11, color: '#9aa5bb', display: 'flex', gap: 14 }}>
+            <div className="mono" style={{ fontSize: 11, color: '#a1a1aa', display: 'flex', gap: 14 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <Thermometer size={12} color="#f97316" />
                 Track {bundle.weather[bundle.weather.length - 1].track_temperature.toFixed(1)}°C
@@ -328,7 +328,7 @@ export const HeadToHeadView: React.FC<HeadToHeadViewProps> = ({
             </div>
           </div>
 
-          <svg viewBox="0 0 800 120" style={{ width: '100%', height: 'auto', display: 'block', background: '#090c14', borderRadius: 9, border: '1px solid #1e2536' }}>
+          <svg viewBox="0 0 800 120" style={{ width: '100%', height: 'auto', display: 'block', background: '#0c0c10', borderRadius: 9, border: '1px solid rgba(255,255,255,0.08)' }}>
             {(() => {
               const ws = bundle.weather;
               const minT = Math.min(...ws.map((w) => Math.min(w.air_temperature, w.track_temperature))) - 2;

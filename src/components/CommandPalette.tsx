@@ -111,15 +111,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(580px, 92vw)',
-          background: '#0e121b',
-          border: '1px solid #2f3b54',
+          background: '#141418',
+          border: '1px solid rgba(255,255,255,0.16)',
           borderRadius: 14,
           boxShadow: '0 24px 64px rgba(0,0,0,0.85)',
           overflow: 'hidden',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid #202737' }}>
-          <Search size={16} color="#9aa5bb" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <Search size={16} color="#a1a1aa" />
           <input
             ref={inputRef}
             value={query}
@@ -151,14 +151,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               fontFamily: 'var(--font-sans)',
             }}
           />
-          <span className="mono" style={{ fontSize: 10, color: '#64748b', padding: '2px 6px', borderRadius: 4, border: '1px solid #263044' }}>
+          <span className="mono" style={{ fontSize: 10, color: '#71717a', padding: '2px 6px', borderRadius: 4, border: '1px solid rgba(255,255,255,0.12)' }}>
             ESC
           </span>
         </div>
 
         <div style={{ maxHeight: 360, overflowY: 'auto', padding: 6 }}>
           {actions.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: '#64748b', fontSize: 13 }}>No matching commands.</div>
+            <div style={{ padding: 24, textAlign: 'center', color: '#71717a', fontSize: 13 }}>No matching commands.</div>
           ) : (
             actions.map((a, i) => (
               <button
@@ -188,7 +188,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   {a.icon}
                   <span>{a.label}</span>
                 </span>
-                <span className="mono" style={{ fontSize: 9.5, color: '#64748b', textTransform: 'uppercase' }}>
+                <span className="mono" style={{ fontSize: 9.5, color: '#71717a', textTransform: 'uppercase' }}>
                   {a.group}
                 </span>
               </button>

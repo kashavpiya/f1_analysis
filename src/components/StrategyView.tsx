@@ -190,7 +190,7 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span className="mono" style={{ fontSize: 10, color: '#64748b', width: 20, textAlign: 'right' }}>
+                  <span className="mono" style={{ fontSize: 10, color: '#71717a', width: 20, textAlign: 'right' }}>
                     P{idx + 1}
                   </span>
                   <span style={{ width: 3, height: 15, borderRadius: 2, background: col }} />
@@ -199,7 +199,7 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
                   </span>
                 </div>
 
-                <div style={{ position: 'relative', height: 22, background: '#121722', borderRadius: 5, overflow: 'hidden' }}>
+                <div style={{ position: 'relative', height: 22, background: 'rgba(255,255,255,0.05)', borderRadius: 5, overflow: 'hidden' }}>
                   {stints.map((s) => {
                     const leftPct = ((Math.max(1, s.lap_start) - 1) / maxLap) * 100;
                     const end = s.lap_end > 0 ? s.lap_end : maxLap;
@@ -238,7 +238,7 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
                   })}
                 </div>
 
-                <span className="mono" style={{ fontSize: 10, color: '#9aa5bb', textAlign: 'right' }}>
+                <span className="mono" style={{ fontSize: 10, color: '#a1a1aa', textAlign: 'right' }}>
                   {stints.length > 0 ? `${stints.length - 1} stop` : '—'}
                 </span>
               </div>
@@ -247,7 +247,7 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
           {/* Lap axis */}
           <div style={{ display: 'grid', gridTemplateColumns: '98px 1fr 48px', gap: 10, minWidth: 640, marginTop: 4 }}>
             <div />
-            <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: '#64748b' }}>
+            <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: '#71717a' }}>
               <span>L1</span>
               <span>L{Math.round(maxLap * 0.25)}</span>
               <span>L{Math.round(maxLap * 0.5)}</span>
@@ -277,14 +277,14 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
             </div>
           </div>
 
-          <svg viewBox="0 0 600 230" style={{ width: '100%', height: 'auto', display: 'block', background: '#090c14', borderRadius: 9, border: '1px solid #1e2536' }}>
+          <svg viewBox="0 0 600 230" style={{ width: '100%', height: 'auto', display: 'block', background: '#0c0c10', borderRadius: 9, border: '1px solid rgba(255,255,255,0.08)' }}>
             {[0, 0.25, 0.5, 0.75, 1].map((t) => {
               const y = 20 + t * 180;
               const val = paceData.maxT - t * (paceData.maxT - paceData.minT);
               return (
                 <g key={t}>
                   <line x1={48} y1={y} x2={582} y2={y} stroke="rgba(148,163,184,0.1)" />
-                  <text x={42} y={y + 3} textAnchor="end" fill="#64748b" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                  <text x={42} y={y + 3} textAnchor="end" fill="#71717a" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
                     {val.toFixed(1)}
                   </text>
                 </g>
@@ -359,13 +359,13 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
                     key={`${p.driver_number}-${p.lap_number}-${i}`}
                     style={{ display: 'grid', gridTemplateColumns: '22px 52px 1fr 58px 42px', alignItems: 'center', gap: 8 }}
                   >
-                    <span className="mono" style={{ fontSize: 10.5, color: i === 0 ? '#a855f7' : '#64748b', fontWeight: 700 }}>
+                    <span className="mono" style={{ fontSize: 10.5, color: i === 0 ? '#a855f7' : '#71717a', fontWeight: 700 }}>
                       {i + 1}
                     </span>
                     <span className="display" style={{ fontSize: 14, fontWeight: 800, color: col }}>
                       {p.driver?.name_acronym}
                     </span>
-                    <div style={{ height: 14, background: '#141926', borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: 14, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${pct}%`,
@@ -378,7 +378,7 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
                     <span className="mono" style={{ fontSize: 11, fontWeight: 700, textAlign: 'right' }}>
                       {p.dur.toFixed(2)}s
                     </span>
-                    <span className="mono" style={{ fontSize: 10, color: '#64748b', textAlign: 'right' }}>
+                    <span className="mono" style={{ fontSize: 10, color: '#71717a', textAlign: 'right' }}>
                       L{p.lap_number}
                     </span>
                   </div>
@@ -424,9 +424,9 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
                     background: isSel ? hexToRgba(r.color, 0.12) : 'transparent',
                   }}
                 >
-                  <span className="mono" style={{ fontSize: 10, color: '#64748b', textAlign: 'right' }}>{i + 1}</span>
+                  <span className="mono" style={{ fontSize: 10, color: '#71717a', textAlign: 'right' }}>{i + 1}</span>
                   <span className="display" style={{ fontSize: 14, fontWeight: 800, color: r.color }}>{r.driver.name_acronym}</span>
-                  <div style={{ position: 'relative', height: 18, background: '#0b0f18', borderRadius: 4 }}>
+                  <div style={{ position: 'relative', height: 18, background: '#101014', borderRadius: 4 }}>
                     {/* Whisker min-to-q3 */}
                     <div
                       style={{
@@ -502,13 +502,13 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
           </div>
         </div>
 
-        <svg viewBox="0 0 900 260" style={{ width: '100%', height: 'auto', display: 'block', background: '#090c14', borderRadius: 10, border: '1px solid #1e2536' }}>
+        <svg viewBox="0 0 900 260" style={{ width: '100%', height: 'auto', display: 'block', background: '#0c0c10', borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)' }}>
           {[1, 5, 10, 15, 20].map((pos) => {
             const y = 20 + ((pos - 1) / 19) * 218;
             return (
               <g key={pos}>
                 <line x1={38} y1={y} x2={855} y2={y} stroke="rgba(148,163,184,0.09)" />
-                <text x={30} y={y + 3} textAnchor="end" fill="#64748b" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                <text x={30} y={y + 3} textAnchor="end" fill="#71717a" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
                   P{pos}
                 </text>
               </g>

@@ -55,7 +55,7 @@ function drawTopDownCar(
 
   // Wheels (4 corners)
   ctx.fillStyle = '#0f1116';
-  ctx.strokeStyle = '#64748b';
+  ctx.strokeStyle = '#71717a';
   ctx.lineWidth = 0.7;
   // front left/right
   ctx.fillRect(4.5, -8.2, 7, 3.6);
@@ -173,7 +173,7 @@ export const TrackMapCanvas: React.FC<TrackMapCanvasProps> = ({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Background radial + subtle telemetry grid
-    ctx.fillStyle = '#080b12';
+    ctx.fillStyle = '#0b0b0e';
     ctx.fillRect(0, 0, dims.w, dims.h);
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.045)';
@@ -293,7 +293,7 @@ export const TrackMapCanvas: React.FC<TrackMapCanvasProps> = ({
     ctx.lineWidth = followCar ? 28 : 17;
     ctx.stroke();
 
-    ctx.strokeStyle = '#0c1018';
+    ctx.strokeStyle = '#101014';
     ctx.lineWidth = followCar ? 22 : 12;
     ctx.stroke();
     ctx.restore();
@@ -511,7 +511,7 @@ export const TrackMapCanvas: React.FC<TrackMapCanvasProps> = ({
         </div>
       </div>
 
-      <div ref={containerRef} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid #1e2536' }}>
+      <div ref={containerRef} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
         <canvas
           ref={canvasRef}
           onClick={handleCanvasInteract}
