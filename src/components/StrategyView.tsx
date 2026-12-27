@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { SessionBundle } from '../types/f1';
+import { StrategySimulator } from './StrategySimulator';
 import {
   formatLapTime,
   getCleanLaps,
@@ -387,6 +388,11 @@ export const StrategyView: React.FC<StrategyViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* INTERACTIVE PIT-STOP UNDERCUT / OVERCUT SIMULATOR */}
+      {drvA && drvB && (
+        <StrategySimulator bundle={bundle} driverA={drvA} driverB={drvB} maxLap={maxLap} />
+      )}
 
       {/* FULL-FIELD CLEAN PACE DISTRIBUTION (BOX-PLOT) */}
       {paceDist.rows.length > 0 && (
