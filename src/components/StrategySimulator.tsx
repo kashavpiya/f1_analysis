@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calculator, Sparkles } from 'lucide-react';
 import type { OpenF1Driver, SessionBundle } from '../types/f1';
 import {
@@ -100,16 +100,26 @@ export const StrategySimulator: React.FC<StrategySimulatorProps> = ({
   }, [bundle]);
 
   const startWindow = Math.max(5, Math.round(maxLap * 0.25));
-  const [simSpanStart] = useState(startWindow);
-  const simSpanEnd = Math.min(maxLap, simSpanStart + 28);
+  const [simSpanStart, setSimSpanStart] = useState(startWindow);
+  const simSpanEnd = Math.min(maxLap, Math.max(simSpanStart + 6, simSpanStart + 28));
 
-  const [pitLapA, setPitLapA] = useState(simSpanStart + 7);
-  const [pitLapB, setPitLapB] = useState(simSpanStart + 10);
+  const [pitLapA, setPitLapA] = useState(Math.min(Math.max(simSpanStart + 1, simSpanStart + 7), simSpanEnd - 1));
+  const [pitLapB, setPitLapB] = useState(Math.min(Math.max(simSpanStart + 1, simSpanStart + 10), simSpanEnd - 1));
   const [compA, setCompA] = useState<SimCompound>('HARD');
   const [compB, setCompB] = useState<SimCompound>('MEDIUM');
   const [pitLoss, setPitLoss] = useState(physics.defaultPitLoss);
   const [startAge, setStartAge] = useState(14);
   const [degMult, setDegMult] = useState(1.0);
+
+  // Reset simulation window & pit loss whenever the user switches to a different session
+  useEffect(() => {
+    const nextStart = Math.max(2, Math.round(maxLap * 0.25));
+    const nextEnd = Math.min(maxLap, Math.max(nextStart + 6, nextStart + 28));
+    setSimSpanStart(nextStart);
+    setPitLapA(Math.min(nextEnd - 1, nextStart + Math.max(2, Math.round((nextEnd - nextStart) * 0.25))));
+    setPitLapB(Math.min(nextEnd - 1, nextStart + Math.max(3, Math.round((nextEnd - nextStart) * 0.36))));
+    setPitLoss(physics.defaultPitLoss);
+  }, [bundle.session.session_key, maxLap, physics.defaultPitLoss]);
 
   const colA = normalizeColor(driverA.team_colour, '#38bdf8');
   const colB = normalizeColor(driverB.team_colour, '#f97316');

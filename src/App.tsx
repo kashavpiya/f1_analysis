@@ -190,10 +190,14 @@ export const App: React.FC = () => {
 
   // Ensure telemetry is loaded for driverA & driverB on selectedLap
   useEffect(() => {
-    if (!driverA || !driverB || !lapA || !lapB) return;
+    if (!driverA || !driverB || !lapA || !lapB) {
+      setLoadingTel(false);
+      return;
+    }
     const keyA = `${driverA.driver_number}_${selectedLap}`;
     const keyB = `${driverB.driver_number}_${selectedLap}`;
     if (telemetryMap[keyA] && telemetryMap[keyB]) {
+      setLoadingTel(false);
       setTelError(null);
       return;
     }
