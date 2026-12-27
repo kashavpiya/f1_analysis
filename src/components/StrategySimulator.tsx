@@ -290,20 +290,20 @@ export const StrategySimulator: React.FC<StrategySimulatorProps> = ({
           </div>
 
           {/* Track sliders */}
-          <div style={{ padding: 10, borderRadius: 10, background: '#0b0f18', border: '1px solid #1e2536', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label className="mono" style={{ fontSize: 10, color: '#9aa5bb', display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ padding: 10, borderRadius: 10, background: '#101014', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label className="mono" style={{ fontSize: 10, color: '#a1a1aa', display: 'flex', justifyContent: 'space-between' }}>
               <span>PIT LANE LOSS</span>
               <strong style={{ color: '#fff' }}>{pitLoss.toFixed(1)}s</strong>
             </label>
             <input type="range" className="scrubber-range" min={14} max={32} step={0.5} value={pitLoss} onChange={(e) => setPitLoss(Number(e.target.value))} style={{ width: '100%' }} />
 
-            <label className="mono" style={{ fontSize: 10, color: '#9aa5bb', display: 'flex', justifyContent: 'space-between' }}>
+            <label className="mono" style={{ fontSize: 10, color: '#a1a1aa', display: 'flex', justifyContent: 'space-between' }}>
               <span>STARTING TYRE AGE</span>
               <strong style={{ color: '#fff' }}>{startAge} laps</strong>
             </label>
             <input type="range" className="scrubber-range" min={4} max={28} step={1} value={startAge} onChange={(e) => setStartAge(Number(e.target.value))} style={{ width: '100%' }} />
 
-            <label className="mono" style={{ fontSize: 10, color: '#9aa5bb', display: 'flex', justifyContent: 'space-between' }}>
+            <label className="mono" style={{ fontSize: 10, color: '#a1a1aa', display: 'flex', justifyContent: 'space-between' }}>
               <span>DEGRADATION SCALE</span>
               <strong style={{ color: '#fff' }}>{degMult.toFixed(1)}x</strong>
             </label>
@@ -332,9 +332,9 @@ export const StrategySimulator: React.FC<StrategySimulatorProps> = ({
             </div>
           </div>
 
-          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 'auto', display: 'block', background: '#090c14', borderRadius: 10, border: '1px solid #1e2536' }}>
+          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 'auto', display: 'block', background: '#0c0c10', borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)' }}>
             <line x1={pL} y1={yOf(0)} x2={w - pR} y2={yOf(0)} stroke="rgba(255,255,255,0.32)" strokeDasharray="4 4" />
-            <text x={pL - 6} y={yOf(0) + 3} textAnchor="end" fill="#64748b" fontSize="9" fontFamily="JetBrains Mono, monospace">0.0s</text>
+            <text x={pL - 6} y={yOf(0) + 3} textAnchor="end" fill="#71717a" fontSize="9" fontFamily="JetBrains Mono, monospace">0.0s</text>
             <text x={pL - 6} y={pT + 5} textAnchor="end" fill={colB} fontSize="8.5" fontFamily="JetBrains Mono, monospace">{driverB.name_acronym} ↑</text>
             <text x={pL - 6} y={h - pB} textAnchor="end" fill={colA} fontSize="8.5" fontFamily="JetBrains Mono, monospace">{driverA.name_acronym} ↓</text>
 

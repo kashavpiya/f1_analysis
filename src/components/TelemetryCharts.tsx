@@ -80,7 +80,7 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
     const cw = width - padL - padR;
     const ch = height - padT - padB;
 
-    ctx.fillStyle = '#090c14';
+    ctx.fillStyle = '#0c0c10';
     ctx.fillRect(0, 0, width, height);
 
     const xOf = (i: number) => padL + (i / Math.max(1, totalPoints - 1)) * cw;
@@ -93,7 +93,7 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
     ctx.strokeStyle = 'rgba(148,163,184,0.09)';
     ctx.lineWidth = 1;
     ctx.font = '500 9.5px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#71717a';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
 
@@ -164,7 +164,7 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
       const val = s.values[Math.max(0, Math.min(s.values.length - 1, cursorIdx))];
       const cy = yOf(val);
       ctx.fillStyle = s.color;
-      ctx.strokeStyle = '#090c14';
+      ctx.strokeStyle = '#0c0c10';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
@@ -181,7 +181,7 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
 
     if (rightTag) {
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#9aa5bb';
+      ctx.fillStyle = '#a1a1aa';
       ctx.fillText(rightTag, width - padR, 4);
     }
   }, [cursorIdx, height, label, maxY, minY, rightTag, series, totalPoints, unit, width, zeroLine]);
@@ -194,7 +194,7 @@ const TraceCanvas: React.FC<TraceCanvasProps> = ({
   };
 
   return (
-    <div ref={wrapRef} style={{ borderRadius: 9, overflow: 'hidden', border: '1px solid #1e2536' }}>
+    <div ref={wrapRef} style={{ borderRadius: 9, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
       <canvas
         ref={canvasRef}
         style={{ display: 'block', width: '100%', cursor: 'ew-resize' }}
@@ -248,10 +248,10 @@ export const TelemetryCharts: React.FC<TelemetryChartsProps> = ({
       {/* Mini-Sector Dominance Strip (24 micro-sectors) */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span className="mono" style={{ fontSize: 9.5, color: '#64748b', letterSpacing: '0.08em' }}>
+          <span className="mono" style={{ fontSize: 9.5, color: '#71717a', letterSpacing: '0.08em' }}>
             24 MINI-SECTOR BATTLE MAP (CLICK TO JUMP)
           </span>
-          <span className="mono" style={{ fontSize: 9.5, color: '#9aa5bb' }}>
+          <span className="mono" style={{ fontSize: 9.5, color: '#a1a1aa' }}>
             {Math.round(sa.distMeters)}m / {Math.round(aligned.trackLength)}m
           </span>
         </div>

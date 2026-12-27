@@ -82,7 +82,7 @@ function drawZoomedCar(
     ctx.translate(9, wy);
     ctx.rotate(steerRad);
     ctx.fillStyle = '#0f1218';
-    ctx.strokeStyle = '#64748b';
+    ctx.strokeStyle = '#71717a';
     ctx.lineWidth = 0.8;
     ctx.fillRect(-4, -2.1, 8, 4.2);
     ctx.strokeRect(-4, -2.1, 8, 4.2);
@@ -95,7 +95,7 @@ function drawZoomedCar(
 
   // Rear wheels
   ctx.fillStyle = '#0f1218';
-  ctx.strokeStyle = '#64748b';
+  ctx.strokeStyle = '#71717a';
   ctx.lineWidth = 0.8;
   ctx.fillRect(-13.5, -10.5, 8.8, 4.5);
   ctx.strokeRect(-13.5, -10.5, 8.8, 4.5);
@@ -130,7 +130,7 @@ function drawZoomedCar(
   ctx.strokeRect(-16.5, -8.2, 3.2, 16.4);
 
   // Helmet
-  ctx.fillStyle = '#080b12';
+  ctx.fillStyle = '#0b0b0e';
   ctx.beginPath();
   ctx.ellipse(-1, 0, 3.8, 2.3, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -219,7 +219,7 @@ const CornerCanvas: React.FC<{
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Background + telemetry grid
-    ctx.fillStyle = '#070a11';
+    ctx.fillStyle = '#0b0b0e';
     ctx.fillRect(0, 0, dims.w, dims.h);
     ctx.strokeStyle = 'rgba(148,163,184,0.045)';
     ctx.lineWidth = 1;
@@ -395,7 +395,7 @@ const CornerCanvas: React.FC<{
       ctx.setLineDash([]);
 
       ctx.fillStyle = color;
-      ctx.strokeStyle = '#070a11';
+      ctx.strokeStyle = '#0b0b0e';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(x, y, 4.5, 0, Math.PI * 2);
@@ -513,7 +513,7 @@ const CornerCanvas: React.FC<{
   };
 
   return (
-    <div ref={wrapRef} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid #1e2536' }}>
+    <div ref={wrapRef} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
       <canvas ref={canvasRef} onClick={handleClick} style={{ display: 'block', width: '100%', cursor: 'crosshair' }} />
       <div
         className="mono"
@@ -555,7 +555,7 @@ const CornerCanvas: React.FC<{
           background: 'rgba(8,10,16,0.8)',
           border: '1px solid rgba(255,255,255,0.08)',
           fontSize: 9,
-          color: '#7e8aa3',
+          color: '#8e8e93',
         }}
       >
         {exaggerateOffset ? 'LINE Δ ×2.5 ZOOM' : 'TRUE 1:1 GPS'} · ~3.7Hz ±0.8m
@@ -582,8 +582,8 @@ const CompareMetricRow: React.FC<{
       gap: 8,
       padding: '7px 10px',
       borderRadius: 8,
-      background: '#0b0f18',
-      border: '1px solid #1b2233',
+      background: '#101014',
+      border: '1px solid rgba(255,255,255,0.07)',
     }}
   >
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -603,7 +603,7 @@ const CompareMetricRow: React.FC<{
         </span>
       )}
     </div>
-    <div className="mono" style={{ fontSize: 9.5, color: '#64748b', textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+    <div className="mono" style={{ fontSize: 9.5, color: '#71717a', textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
       {label}
     </div>
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -674,7 +674,7 @@ const MiniCornerTrace: React.FC<{
     vals.map((v, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(v).toFixed(1)}`).join(' ');
 
   return (
-    <div style={{ background: '#090c14', border: '1px solid #1e2536', borderRadius: 9, overflow: 'hidden' }}>
+    <div style={{ background: '#0c0c10', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 9, overflow: 'hidden' }}>
       <svg
         viewBox={`0 0 ${w} ${h}`}
         style={{ width: '100%', height: 'auto', display: 'block', cursor: 'ew-resize' }}
@@ -695,10 +695,10 @@ const MiniCornerTrace: React.FC<{
             {rightText}
           </text>
         )}
-        <text x={pL - 5} y={pT + 4} textAnchor="end" fill="#64748b" fontSize="8" fontFamily="JetBrains Mono, monospace">
+        <text x={pL - 5} y={pT + 4} textAnchor="end" fill="#71717a" fontSize="8" fontFamily="JetBrains Mono, monospace">
           {zeroLine ? `+${maxY.toFixed(1)}` : Math.round(maxY)}
         </text>
-        <text x={pL - 5} y={h - pB} textAnchor="end" fill="#64748b" fontSize="8" fontFamily="JetBrains Mono, monospace">
+        <text x={pL - 5} y={h - pB} textAnchor="end" fill="#71717a" fontSize="8" fontFamily="JetBrains Mono, monospace">
           {zeroLine ? minY.toFixed(1) : Math.round(minY)}
         </text>
 
@@ -715,9 +715,9 @@ const MiniCornerTrace: React.FC<{
           stroke="rgba(255,255,255,0.5)"
           strokeWidth="1"
         />
-        <circle cx={xOf(localIdx)} cy={yOf(valuesA[localIdx] ?? 0)} r="3.4" fill={colorA} stroke="#090c14" strokeWidth="1" />
+        <circle cx={xOf(localIdx)} cy={yOf(valuesA[localIdx] ?? 0)} r="3.4" fill={colorA} stroke="#0c0c10" strokeWidth="1" />
         {valuesB && (
-          <circle cx={xOf(localIdx)} cy={yOf(valuesB[localIdx] ?? 0)} r="3.4" fill={colorB} stroke="#090c14" strokeWidth="1" />
+          <circle cx={xOf(localIdx)} cy={yOf(valuesB[localIdx] ?? 0)} r="3.4" fill={colorB} stroke="#0c0c10" strokeWidth="1" />
         )}
       </svg>
     </div>
@@ -811,10 +811,10 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
       <div className="panel" style={{ padding: '10px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
           <div className="panel-title" style={{ fontSize: 15 }}>
-            <Crosshair size={15} color="#e10600" />
+            <Crosshair size={15} color="#f5f5f7" />
             <span>Corner-by-Corner Braking &amp; Racing Line Lab · Lap {selectedLap}</span>
           </div>
-          <div className="mono" style={{ fontSize: 10.5, color: '#9aa5bb' }}>
+          <div className="mono" style={{ fontSize: 10.5, color: '#a1a1aa' }}>
             Corners won:{' '}
             <strong style={{ color: colorA }}>{driverA.name_acronym} {profile.cornersWonA}</strong>
             {' · '}
@@ -838,11 +838,11 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
                   borderLeftWidth: 1,
                   borderBottomWidth: 3,
                   borderStyle: 'solid',
-                  borderTopColor: active ? winCol : '#252e42',
-                  borderRightColor: active ? winCol : '#252e42',
-                  borderLeftColor: active ? winCol : '#252e42',
+                  borderTopColor: active ? winCol : 'rgba(255,255,255,0.12)',
+                  borderRightColor: active ? winCol : 'rgba(255,255,255,0.12)',
+                  borderLeftColor: active ? winCol : 'rgba(255,255,255,0.12)',
                   borderBottomColor: winCol,
-                  background: active ? hexToRgba(winCol, 0.18) : '#0c1018',
+                  background: active ? hexToRgba(winCol, 0.18) : '#101014',
                   color: '#fff',
                   cursor: 'pointer',
                   display: 'flex',
@@ -858,7 +858,7 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
                 <span className="mono" style={{ fontSize: 9.5, color: winCol, fontWeight: 700 }}>
                   {c.winner === 'TIE' ? 'EVEN' : `${c.winner === 'A' ? driverA.name_acronym : driverB.name_acronym} -${Math.abs(c.timeDelta).toFixed(2)}s`}
                 </span>
-                <span className="mono" style={{ fontSize: 8.5, color: '#64748b' }}>
+                <span className="mono" style={{ fontSize: 8.5, color: '#71717a' }}>
                   {Math.round(Math.min(c.a.minSpeed, c.b.minSpeed))} km/h
                 </span>
               </button>
@@ -947,7 +947,7 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
                 </button>
               ))}
             </div>
-            <span className="mono" style={{ fontSize: 10.5, color: '#9aa5bb', minWidth: 50, textAlign: 'right' }}>
+            <span className="mono" style={{ fontSize: 10.5, color: '#a1a1aa', minWidth: 50, textAlign: 'right' }}>
               {curPt.relDistMeters >= 0 ? `+${Math.round(curPt.relDistMeters)}m` : `${Math.round(curPt.relDistMeters)}m`}
             </span>
           </div>
@@ -1010,7 +1010,7 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
                     </span>
                   ))
                 ) : (
-                  <span className="mono" style={{ fontSize: 9.5, color: '#64748b' }}>Balanced line</span>
+                  <span className="mono" style={{ fontSize: 9.5, color: '#71717a' }}>Balanced line</span>
                 )}
               </div>
             </div>
@@ -1030,7 +1030,7 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
                     </span>
                   ))
                 ) : (
-                  <span className="mono" style={{ fontSize: 9.5, color: '#64748b' }}>Balanced line</span>
+                  <span className="mono" style={{ fontSize: 9.5, color: '#71717a' }}>Balanced line</span>
                 )}
               </div>
             </div>
@@ -1200,7 +1200,7 @@ export const CornerLabView: React.FC<CornerLabViewProps> = ({
                   <span style={{ fontSize: 10.5, color: '#cbd5e1' }}>{row.label}</span>
                   <span style={{ fontSize: 10.5, color: colorB, fontWeight: 700 }}>{driverB.name_acronym}</span>
                 </div>
-                <div style={{ display: 'flex', height: 9, borderRadius: 99, overflow: 'hidden', background: '#141a28', gap: 2 }}>
+                <div style={{ display: 'flex', height: 9, borderRadius: 99, overflow: 'hidden', background: 'rgba(255,255,255,0.06)', gap: 2 }}>
                   <div style={{ width: `${row.pair.a}%`, background: colorA, borderRadius: 99, transition: 'width 250ms ease' }} />
                   <div style={{ width: `${row.pair.b}%`, background: colorB, borderRadius: 99, transition: 'width 250ms ease' }} />
                 </div>

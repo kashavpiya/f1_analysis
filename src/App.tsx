@@ -1,40 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CloudRain,
   Crosshair,
-  Flame,
   Flag,
+  Flame,
+  Home,
   Layers,
   Loader2,
-  Pause,
-  Play,
   Radio,
-  RotateCcw,
   Search,
-  Thermometer,
   Trophy,
   Users,
-  Volume2,
-  VolumeX,
-  Wind,
   Zap,
+  type LucideIcon,
 } from 'lucide-react';
-import type {
-  AppTab,
-  DriverLapTelemetry,
-  OpenF1Session,
-  SessionBundle,
-  TrackColorMode,
-} from './types/f1';
+import type { AppTab, DriverLapTelemetry, OpenF1Session, SessionBundle } from './types/f1';
 import {
+  ensureBundlePart,
   fetchDriverLapTelemetry,
-  fetchSessionBundle,
-  fetchSessions,
-  getBundledAustriaSnapshot,
+  fetchSessionCore,
+  loadSnapshotCore,
 } from './services/openf1';
 import { alignDualTelemetry } from './utils/telemetry';
 import {
@@ -42,129 +29,217 @@ import {
   formatLapTime,
   getDriverAvatar,
   getDriverCompoundForLap,
-  getShortCountryCode,
   normalizeColor,
 } from './utils/f1Helpers';
-import { TrackMapCanvas } from './components/TrackMapCanvas';
-import { CarXRayHUD } from './components/CarXRayHUD';
-import { TelemetryCharts } from './components/TelemetryCharts';
-import { CornerLabView } from './components/CornerLabView';
+import { SessionModal } from './components/SessionModal';
 import { CommandPalette } from './components/CommandPalette';
-import { F1EngineSynth } from './utils/engineSynth';
-import { RaceReplayView } from './components/RaceReplayView';
-import { StrategyView } from './components/StrategyView';
-import { HeadToHeadView } from './components/HeadToHeadView';
-import { RaceControlView } from './components/RaceControlView';
 
-const YEARS = [2026, 2025, 2024, 2023];
-const SESSION_TYPES = ['Race', 'Qualifying', 'Sprint'];
+// Route-level code splitting — each workspace ships as its own lazy JS chunk
+const OverviewView = lazy(() => import('./components/OverviewView'));
+const BattleView = lazy(() => import('./components/BattleView'));
+const CornerLabView = lazy(() =>
+  import('./components/CornerLabView').then((m) => ({ default: m.CornerLabView }))
+);
+const RaceReplayView = lazy(() =>
+  import('./components/RaceReplayView').then((m) => ({ default: m.RaceReplayView }))
+);
+const StrategyView = lazy(() =>
+  import('./components/StrategyView').then((m) => ({ default: m.StrategyView }))
+);
+const HeadToHeadView = lazy(() =>
+  import('./components/HeadToHeadView').then((m) => ({ default: m.HeadToHeadView }))
+);
+const RaceControlView = lazy(() =>
+  import('./components/RaceControlView').then((m) => ({ default: m.RaceControlView }))
+);
 
-const SNAPSHOT_PRESETS = [
-  { label: 'VER vs NOR · L64 Clash', a: 1, b: 4, lap: 64, hot: true },
-  { label: 'VER vs NOR · L63 Battle', a: 1, b: 4, lap: 63, hot: false },
-  { label: 'VER vs NOR · L55 Charge', a: 1, b: 4, lap: 55, hot: false },
-  { label: 'VER vs NOR · L10 Clean', a: 1, b: 4, lap: 10, hot: false },
-  { label: 'RUS vs PIA · L68 Finish', a: 63, b: 81, lap: 68, hot: false },
+const NAV_ITEMS: { id: AppTab; label: string; route: string; icon: LucideIcon }[] = [
+  { id: 'overview', label: 'Overview', route: '#/', icon: Home },
+  { id: 'battle', label: 'Telemetry', route: '#/battle', icon: Activity },
+  { id: 'corners', label: 'Corner Lab', route: '#/corners', icon: Crosshair },
+  { id: 'replay', label: 'Replay', route: '#/replay', icon: Flag },
+  { id: 'strategy', label: 'Strategy', route: '#/strategy', icon: Layers },
+  { id: 'h2h', label: 'Compare', route: '#/compare', icon: Users },
+  { id: 'control', label: 'Control', route: '#/control', icon: Radio },
 ];
 
-export const App: React.FC = () => {
-  const initialBundle = useMemo(() => getBundledAustriaSnapshot(), []);
+const ROUTE_META: Record<AppTab, { title: string; subtitle: string }> = {
+  overview: { title: 'Overview', subtitle: 'Session summary & workspaces' },
+  battle: { title: 'Telemetry Battle', subtitle: 'Synchronized dual-car replay' },
+  corners: { title: 'Corner Lab', subtitle: 'Braking, apex & racing-line comparison' },
+  replay: { title: 'Race Replay', subtitle: 'Full-grid lap-by-lap progression' },
+  strategy: { title: 'Strategy & Tyres', subtitle: 'Stints, pace & undercut simulator' },
+  h2h: { title: 'Compare', subtitle: 'Sectors, mini-sectors & speed traps' },
+  control: { title: 'Race Control', subtitle: 'Flags, overtakes & team radio' },
+};
 
-  const [bundle, setBundle] = useState<SessionBundle>(initialBundle);
-  const [year, setYear] = useState<number>(2024);
-  const [sessionType, setSessionType] = useState<string>('Race');
-  const [sessions, setSessions] = useState<OpenF1Session[]>([initialBundle.session]);
+const AUSTRIA_PRESETS = [
+  { label: 'L64 Clash', a: 1, b: 4, lap: 64, hot: true },
+  { label: 'L63 Battle', a: 1, b: 4, lap: 63, hot: false },
+  { label: 'L55 Charge', a: 1, b: 4, lap: 55, hot: false },
+  { label: 'RUS vs PIA L68', a: 63, b: 81, lap: 68, hot: false },
+];
+
+function tabFromHash(): AppTab {
+  const h = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+  if (h === 'battle') return 'battle';
+  if (h === 'corners') return 'corners';
+  if (h === 'replay') return 'replay';
+  if (h === 'strategy') return 'strategy';
+  if (h === 'compare' || h === 'h2h') return 'h2h';
+  if (h === 'control') return 'control';
+  return 'overview';
+}
+
+const ViewSkeleton: React.FC<{ label?: string }> = ({ label = 'Loading workspace…' }) => (
+  <div className="panel empty-state" style={{ minHeight: 260, justifyContent: 'center' }}>
+    <Loader2 size={20} className="spin" color="#a1a1aa" />
+    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{label}</span>
+  </div>
+);
+
+export const App: React.FC = () => {
+  const [bundle, setBundle] = useState<SessionBundle | null>(null);
+  const [activeTab, setActiveTabState] = useState<AppTab>(() => tabFromHash());
+  const [sessionModalOpen, setSessionModalOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
   const [loadingSession, setLoadingSession] = useState(false);
   const [loadStatus, setLoadStatus] = useState({ label: '', pct: 0 });
+  const [loadingPart, setLoadingPart] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<AppTab>('battle');
-  const [selectedCornerNum, setSelectedCornerNum] = useState<number | null>(null);
-  const [cmdOpen, setCmdOpen] = useState(false);
-  const [audioOn, setAudioOn] = useState(false);
-  const synthRef = useRef<F1EngineSynth | null>(null);
-  const [driverANum, setDriverANum] = useState<number>(1); // VER
-  const [driverBNum, setDriverBNum] = useState<number>(4); // NOR
+  const [driverANum, setDriverANum] = useState<number>(1);
+  const [driverBNum, setDriverBNum] = useState<number>(4);
   const [selectedLap, setSelectedLap] = useState<number>(63);
-  const [trackColorMode, setTrackColorMode] = useState<TrackColorMode>('dominance');
+  const [selectedCornerNum, setSelectedCornerNum] = useState<number | null>(null);
 
-  const [telemetryMap, setTelemetryMap] = useState<Record<string, DriverLapTelemetry>>(
-    initialBundle.telemetry
-  );
+  const [telemetryMap, setTelemetryMap] = useState<Record<string, DriverLapTelemetry>>({});
   const [loadingTel, setLoadingTel] = useState(false);
   const [telError, setTelError] = useState<string | null>(null);
 
-  // Playback state for Telemetry Battle
-  const [cursorIdx, setCursorIdx] = useState(42);
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [playSpeed, setPlaySpeed] = useState(1);
-  const progressFloatRef = useRef(42);
-
-  // Fetch session catalog for selected year & type
-  const loadSessionCatalog = useCallback(async (y: number, type: string) => {
-    try {
-      const list = await fetchSessions(y, type);
-      if (list.length > 0) setSessions(list);
-    } catch {
-      // Keep current list gracefully if offline
+  const setActiveTab = useCallback((tab: AppTab) => {
+    setActiveTabState(tab);
+    const meta = NAV_ITEMS.find((n) => n.id === tab);
+    if (meta && window.location.hash !== meta.route) {
+      window.location.hash = meta.route;
     }
   }, []);
 
+  // Sync browser Back/Forward hash navigation
   useEffect(() => {
-    loadSessionCatalog(year, sessionType);
-  }, [year, sessionType, loadSessionCatalog]);
+    const onHash = () => setActiveTabState(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
-  const handleSelectSession = async (sessionKey: number) => {
-    const target = sessions.find((s) => s.session_key === sessionKey);
-    if (!target) return;
+  // Global Cmd+K / Ctrl+K shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Instant first paint: fetch ONLY tiny 4.7 KB gzipped core.json!
+  useEffect(() => {
+    let cancelled = false;
+    loadSnapshotCore()
+      .then((core) => {
+        if (!cancelled) setBundle(core);
+      })
+      .catch((err) => {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load initial session');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Route-lazy data loader: fetches ONLY the slices required by the active tab!
+  useEffect(() => {
+    if (!bundle) return;
+    const needed: ('laps' | 'strategy' | 'events')[] = [];
+    if (['battle', 'corners', 'replay', 'strategy', 'h2h'].includes(activeTab) && !bundle.loadedParts?.laps) {
+      needed.push('laps');
+    }
+    if (['battle', 'corners', 'replay', 'strategy', 'h2h'].includes(activeTab) && !bundle.loadedParts?.strategy) {
+      needed.push('strategy');
+    }
+    if (['replay', 'control'].includes(activeTab) && !bundle.loadedParts?.events) {
+      needed.push('events');
+    }
+    if (needed.length === 0) return;
+
+    let cancelled = false;
+    setLoadingPart(true);
+    Promise.all(needed.map((part) => ensureBundlePart(bundle, part)))
+      .then((patches) => {
+        if (cancelled) return;
+        setBundle((prev) => {
+          if (!prev || prev.session.session_key !== bundle.session.session_key) return prev;
+          const mergedParts = { ...prev.loadedParts };
+          const merged: SessionBundle = { ...prev };
+          patches.forEach((p) => {
+            Object.assign(merged, p);
+            if (p.loadedParts) Object.assign(mergedParts, p.loadedParts);
+          });
+          merged.loadedParts = mergedParts;
+          return merged;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPart(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, bundle]);
+
+  const handleSelectSession = async (target: OpenF1Session) => {
     setLoadingSession(true);
     setApiError(null);
     setTelError(null);
-    setLoadStatus({ label: `Connecting to OpenF1 (${target.country_name} ${target.year})...`, pct: 6 });
-
+    setLoadStatus({ label: `Loading ${target.country_name} ${target.year}…`, pct: 12 });
     try {
-      const nextBundle = await fetchSessionBundle(target, (label, pct) => {
-        setLoadStatus({ label, pct });
-      });
-      setBundle(nextBundle);
-      setTelemetryMap(nextBundle.telemetry);
+      const next = await fetchSessionCore(target, (label, pct) => setLoadStatus({ label, pct }));
+      setBundle(next);
+      setTelemetryMap(next.telemetry);
 
-      // Pick top 2 finishers / drivers & a juicy mid-race or fastest lap
-      const sortedRes = [...nextBundle.results].sort((a, b) => (a.position ?? 99) - (b.position ?? 99));
-      const dA = sortedRes[0]?.driver_number ?? nextBundle.drivers[0]?.driver_number ?? 1;
-      const dB = sortedRes[1]?.driver_number ?? nextBundle.drivers[1]?.driver_number ?? 4;
+      const sortedRes = [...next.results].sort((a, b) => (a.position ?? 99) - (b.position ?? 99));
+      const dA = sortedRes[0]?.driver_number ?? next.drivers[0]?.driver_number ?? 1;
+      const dB = sortedRes[1]?.driver_number ?? next.drivers[1]?.driver_number ?? 4;
       setDriverANum(dA);
       setDriverBNum(dB);
 
-      // Choose a valid cached lap or fastest clean lap
-      const cachedKeys = Object.keys(nextBundle.telemetry);
-      let nextLap = 10;
-      if (cachedKeys.length > 0) {
-        const [, ln] = cachedKeys[0].split('_').map(Number);
-        if (ln > 0) nextLap = ln;
+      const cached = Object.keys(next.telemetry);
+      if (cached.length > 0) {
+        const [, ln] = cached[0].split('_').map(Number);
+        setSelectedLap(ln > 0 ? ln : 10);
       } else {
-        const maxL = Math.max(2, ...nextBundle.laps.map((l) => l.lap_number));
-        nextLap = Math.min(10, Math.max(2, Math.floor(maxL * 0.4)));
+        const maxL = Math.max(2, ...next.laps.map((l) => l.lap_number));
+        setSelectedLap(Math.min(10, Math.max(2, Math.floor(maxL * 0.4))));
       }
-      setSelectedLap(nextLap);
-      setCursorIdx(0);
-      progressFloatRef.current = 0;
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Failed to load session from OpenF1');
+      setApiError(err instanceof Error ? err.message : 'Unable to load session from OpenF1');
     } finally {
       setLoadingSession(false);
     }
   };
 
   const driverA = useMemo(
-    () => bundle.drivers.find((d) => d.driver_number === driverANum) ?? bundle.drivers[0],
-    [bundle.drivers, driverANum]
+    () => bundle?.drivers.find((d) => d.driver_number === driverANum) ?? bundle?.drivers[0],
+    [bundle, driverANum]
   );
   const driverB = useMemo(
-    () => bundle.drivers.find((d) => d.driver_number === driverBNum) ?? bundle.drivers[1] ?? bundle.drivers[0],
-    [bundle.drivers, driverBNum]
+    () => bundle?.drivers.find((d) => d.driver_number === driverBNum) ?? bundle?.drivers[1] ?? bundle?.drivers[0],
+    [bundle, driverBNum]
   );
-
   const [colorA, colorB] = useMemo(
     () =>
       ensureDistinctColors(
@@ -175,66 +250,65 @@ export const App: React.FC = () => {
   );
 
   const maxLap = useMemo(
-    () => Math.max(2, ...bundle.laps.map((l) => l.lap_number)),
-    [bundle.laps]
+    () => (bundle && bundle.laps.length > 0 ? Math.max(2, ...bundle.laps.map((l) => l.lap_number)) : 72),
+    [bundle]
   );
-
   const lapA = useMemo(
-    () => bundle.laps.find((l) => l.driver_number === driverA?.driver_number && l.lap_number === selectedLap),
-    [bundle.laps, driverA, selectedLap]
+    () => bundle?.laps.find((l) => l.driver_number === driverA?.driver_number && l.lap_number === selectedLap),
+    [bundle, driverA, selectedLap]
   );
   const lapB = useMemo(
-    () => bundle.laps.find((l) => l.driver_number === driverB?.driver_number && l.lap_number === selectedLap),
-    [bundle.laps, driverB, selectedLap]
+    () => bundle?.laps.find((l) => l.driver_number === driverB?.driver_number && l.lap_number === selectedLap),
+    [bundle, driverB, selectedLap]
   );
 
-  // Ensure telemetry is loaded for driverA & driverB on selectedLap
+  // Lazy per-lap telemetry fetch (only when Battle or Corner Lab is open!)
   useEffect(() => {
-    if (!driverA || !driverB || !lapA || !lapB) {
+    if (!bundle || !['battle', 'corners'].includes(activeTab)) return;
+    if (!bundle.loadedParts?.laps || !driverA || !driverB || !lapA || !lapB) {
       setLoadingTel(false);
       return;
     }
-    const keyA = `${driverA.driver_number}_${selectedLap}`;
-    const keyB = `${driverB.driver_number}_${selectedLap}`;
+    const keyA = `${bundle.session.session_key}_${driverA.driver_number}_${selectedLap}`;
+    const keyB = `${bundle.session.session_key}_${driverB.driver_number}_${selectedLap}`;
     if (telemetryMap[keyA] && telemetryMap[keyB]) {
       setLoadingTel(false);
       setTelError(null);
       return;
     }
+
     let cancelled = false;
     setLoadingTel(true);
     setTelError(null);
 
-    const run = async () => {
-      try {
-        const next: Record<string, DriverLapTelemetry> = {};
-        if (!telemetryMap[keyA]) {
-          next[keyA] = await fetchDriverLapTelemetry(bundle.session.session_key, driverA.driver_number, lapA);
-        }
-        if (!telemetryMap[keyB]) {
-          next[keyB] = await fetchDriverLapTelemetry(bundle.session.session_key, driverB.driver_number, lapB);
-        }
+    Promise.all([
+      telemetryMap[keyA]
+        ? Promise.resolve(telemetryMap[keyA])
+        : fetchDriverLapTelemetry(bundle.session.session_key, driverA.driver_number, lapA, !!bundle.isSnapshot),
+      telemetryMap[keyB]
+        ? Promise.resolve(telemetryMap[keyB])
+        : fetchDriverLapTelemetry(bundle.session.session_key, driverB.driver_number, lapB, !!bundle.isSnapshot),
+    ])
+      .then(([tA, tB]) => {
         if (!cancelled) {
-          setTelemetryMap((prev) => ({ ...prev, ...next }));
+          setTelemetryMap((prev) => ({ ...prev, [keyA]: tA, [keyB]: tB }));
         }
-      } catch (err) {
-        if (!cancelled) {
-          setTelError(err instanceof Error ? err.message : 'Unable to fetch telemetry for this lap');
-        }
-      } finally {
+      })
+      .catch((err) => {
+        if (!cancelled) setTelError(err instanceof Error ? err.message : 'Unable to fetch telemetry');
+      })
+      .finally(() => {
         if (!cancelled) setLoadingTel(false);
-      }
-    };
-    run();
+      });
     return () => {
       cancelled = true;
     };
-  }, [bundle.session.session_key, driverA, driverB, lapA, lapB, selectedLap, telemetryMap]);
+  }, [activeTab, bundle, driverA, driverB, lapA, lapB, selectedLap, telemetryMap]);
 
   const aligned = useMemo(() => {
-    if (!driverA || !driverB) return null;
-    const keyA = `${driverA.driver_number}_${selectedLap}`;
-    const keyB = `${driverB.driver_number}_${selectedLap}`;
+    if (!bundle || !driverA || !driverB) return null;
+    const keyA = `${bundle.session.session_key}_${driverA.driver_number}_${selectedLap}`;
+    const keyB = `${bundle.session.session_key}_${driverB.driver_number}_${selectedLap}`;
     return alignDualTelemetry(
       telemetryMap[keyA],
       lapA?.date_start ?? null,
@@ -242,646 +316,373 @@ export const App: React.FC = () => {
       telemetryMap[keyB],
       lapB?.date_start ?? null,
       lapB?.lap_duration ?? null,
-      300
+      280
     );
-  }, [driverA, driverB, lapA, lapB, selectedLap, telemetryMap]);
-
-  // Smooth 60fps playback loop on Telemetry Battle
-  useEffect(() => {
-    if (!isPlaying || !aligned || activeTab !== 'battle') return;
-    const n = aligned.samplesA.length;
-    const lapDur = Math.max(40, aligned.lapDurationA);
-    let raf = 0;
-    let last = performance.now();
-
-    const step = (now: number) => {
-      const dt = Math.min(0.08, (now - last) / 1000);
-      last = now;
-      // 1x = real-time lap speed (feels authentic & super readable on screen!)
-      const advance = ((dt * playSpeed) / lapDur) * (n - 1) * 2.2;
-      let next = progressFloatRef.current + advance;
-      if (next >= n - 1) next = 0;
-      progressFloatRef.current = next;
-      setCursorIdx(Math.round(next));
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [activeTab, aligned, isPlaying, playSpeed]);
-
-  // Space bar play/pause + arrows + Cmd/Ctrl+K command palette
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCmdOpen((v) => !v);
-        return;
-      }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.code === 'Space' && activeTab === 'battle') {
-        e.preventDefault();
-        setIsPlaying((p) => !p);
-      } else if (e.code === 'ArrowRight' && aligned && activeTab === 'battle') {
-        setIsPlaying(false);
-        setCursorIdx((i) => {
-          const next = Math.min(aligned.samplesA.length - 1, i + 4);
-          progressFloatRef.current = next;
-          return next;
-        });
-      } else if (e.code === 'ArrowLeft' && aligned && activeTab === 'battle') {
-        setIsPlaying(false);
-        setCursorIdx((i) => {
-          const next = Math.max(0, i - 4);
-          progressFloatRef.current = next;
-          return next;
-        });
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [activeTab, aligned]);
-
-  // Cleanup Web Audio engine synth on unmount
-  useEffect(() => {
-    return () => {
-      synthRef.current?.dispose();
-    };
-  }, []);
-
-  const toggleEngineAudio = () => {
-    if (!synthRef.current) synthRef.current = new F1EngineSynth();
-    if (audioOn) {
-      synthRef.current.stop();
-      setAudioOn(false);
-    } else {
-      synthRef.current.start();
-      setAudioOn(true);
-    }
-  };
-
-  const handleSeek = (idx: number) => {
-    progressFloatRef.current = idx;
-    setCursorIdx(idx);
-  };
+  }, [bundle, driverA, driverB, lapA, lapB, selectedLap, telemetryMap]);
 
   const handleJumpFastestLap = (drvNum: number) => {
+    if (!bundle) return;
     const best = bundle.laps
       .filter((l) => l.driver_number === drvNum && l.lap_duration && l.lap_duration > 40 && !l.is_pit_out_lap)
       .sort((a, b) => (a.lap_duration ?? 999) - (b.lap_duration ?? 999))[0];
-    if (best) {
-      setSelectedLap(best.lap_number);
-      handleSeek(0);
-    }
+    if (best) setSelectedLap(best.lap_number);
   };
 
-  const latestWeather = bundle.weather[bundle.weather.length - 1];
-  const compA = getDriverCompoundForLap(bundle.stints, driverA?.driver_number ?? 0, selectedLap);
-  const compB = getDriverCompoundForLap(bundle.stints, driverB?.driver_number ?? 0, selectedLap);
+  const showDriverBar = bundle && ['battle', 'corners', 'strategy', 'h2h'].includes(activeTab);
+  const compA = bundle && driverA ? getDriverCompoundForLap(bundle.stints, driverA.driver_number, selectedLap) : { compound: 'UNKNOWN', age: 0 };
+  const compB = bundle && driverB ? getDriverCompoundForLap(bundle.stints, driverB.driver_number, selectedLap) : { compound: 'UNKNOWN', age: 0 };
 
-  const curIdxClamped = aligned ? Math.min(aligned.samplesA.length - 1, Math.max(0, cursorIdx)) : 0;
-  const sampleA = aligned?.samplesA[curIdxClamped];
-  const sampleB = aligned?.samplesB[curIdxClamped];
-  const curDelta = aligned?.delta[curIdxClamped] ?? 0;
-
-  // Drive live F1 engine synth from telemetry when AUDIO is enabled
-  useEffect(() => {
-    if (!synthRef.current) return;
-    synthRef.current.update(
-      sampleA?.rpm ?? 0,
-      sampleA?.throttle ?? 0,
-      sampleA?.brake ?? 0,
-      sampleA?.gear ?? 0,
-      audioOn && isPlaying && activeTab === 'battle' && !!sampleA
+  if (!bundle) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg-canvas)' }}>
+        <ViewSkeleton label={apiError || 'Starting Apex…'} />
+      </div>
     );
-  }, [activeTab, audioOn, isPlaying, sampleA]);
+  }
 
   return (
-    <div className="app-shell">
-      {/* ---------- TOP PIT WALL BAR ---------- */}
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            <div className="brand-mark">
-              <Zap size={17} color="#fff" fill="#fff" />
-            </div>
-            <div>
-              <div className="brand-title">
-                APEX<span>WALL</span>
-              </div>
-              <div className="brand-sub">F1 Telemetry Studio</div>
-            </div>
+    <div className="studio-shell">
+      {/* ---------- LEFT NAVIGATION RAIL (Apple / Fluent 2 / Spectrum) ---------- */}
+      <aside className="sidebar">
+        <div className="brand-lockup">
+          <div className="brand-glyph">
+            <Zap size={15} fill="currentColor" strokeWidth={2.2} />
           </div>
-
-          <div className="session-controls">
-            {/* Year Selector */}
-            <div className="pit-select-wrap">
-              <select
-                className="pit-select mono"
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-                aria-label="Season year"
-              >
-                {YEARS.map((y) => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="pit-select-chevron" />
-            </div>
-
-            {/* Session Type */}
-            <div className="pit-select-wrap">
-              <select
-                className="pit-select"
-                value={sessionType}
-                onChange={(e) => setSessionType(e.target.value)}
-                aria-label="Session type"
-              >
-                {SESSION_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="pit-select-chevron" />
-            </div>
-
-            {/* Grand Prix Selector */}
-            <div className="pit-select-wrap">
-              <select
-                className="pit-select"
-                value={bundle.session.session_key}
-                onChange={(e) => handleSelectSession(Number(e.target.value))}
-                aria-label="Grand Prix"
-                style={{ minWidth: 200 }}
-              >
-                {!sessions.some((s) => s.session_key === bundle.session.session_key) && (
-                  <option value={bundle.session.session_key}>
-                    {getShortCountryCode(bundle.session.country_name)} · {bundle.session.country_name} ({bundle.session.circuit_short_name})
-                  </option>
-                )}
-                {sessions.map((s) => (
-                  <option key={s.session_key} value={s.session_key}>
-                    {getShortCountryCode(s.country_name)} · {s.country_name} ({s.circuit_short_name})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={13} className="pit-select-chevron" />
-            </div>
-
-            <span className={`live-badge ${bundle.isSnapshot ? 'snapshot' : ''}`}>
-              <span className="pulse-dot" />
-              {bundle.isSnapshot ? 'Bundled Snapshot · Live Ready' : 'OpenF1 Live Data'}
-            </span>
-
-            <button
-              className="icon-btn"
-              onClick={() => setCmdOpen(true)}
-              title="Open Quick Command Palette (Cmd+K)"
-              style={{ padding: '5px 9px', gap: 6 }}
-            >
-              <Search size={12} />
-              <span>Jump</span>
-              <span style={{ fontSize: 9.5, color: '#64748b', border: '1px solid #2b354b', borderRadius: 4, padding: '0 4px' }}>⌘K</span>
-            </button>
+          <div>
+            <div className="brand-name">Apex</div>
+            <div className="brand-caption">F1 Telemetry Studio</div>
           </div>
-
-          {latestWeather && (
-            <div className="weather-strip">
-              <span className="weather-item" title="Track temperature">
-                <Thermometer size={12} color="#f97316" />
-                {latestWeather.track_temperature.toFixed(0)}°C TRK
-              </span>
-              <span className="weather-item" title="Air temperature">
-                <span style={{ color: '#38bdf8' }}>{latestWeather.air_temperature.toFixed(0)}°C AIR</span>
-              </span>
-              <span className="weather-item" title="Wind speed">
-                <Wind size={12} color="#94a3b8" />
-                {latestWeather.wind_speed.toFixed(1)}m/s
-              </span>
-              {latestWeather.rainfall > 0 && (
-                <span className="weather-item" style={{ color: '#38bdf8' }}>
-                  <CloudRain size={12} /> WET
-                </span>
-              )}
-            </div>
-          )}
         </div>
-      </header>
 
-      {/* ---------- NAVIGATION TABS ---------- */}
-      <div className="nav-row">
-        <nav className="tabs" aria-label="Dashboard views">
-          {(
-            [
-              { id: 'battle', label: 'Telemetry Battle', icon: Activity },
-              { id: 'corners', label: 'Corner Lab', icon: Crosshair },
-              { id: 'replay', label: '20-Car Replay', icon: Flag },
-              { id: 'strategy', label: 'Strategy & Tyres', icon: Layers },
-              { id: 'h2h', label: 'Head-to-Head', icon: Users },
-              { id: 'control', label: 'Race Control & Radio', icon: Radio },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
+        <div className="sidebar-section-label">Workspace</div>
+        <nav className="sidebar-nav" aria-label="Studio navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
             return (
               <button
-                key={tab.id}
-                className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
+                key={item.id}
+                className={`nav-item ${active ? 'active' : ''}`}
+                onClick={() => setActiveTab(item.id)}
               >
-                <Icon size={15} />
-                <span>{tab.label}</span>
+                <Icon size={16} />
+                <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="mono" style={{ fontSize: 11, color: '#7e8aa3' }}>
-          {bundle.session.year} {bundle.session.country_name.toUpperCase()} GP · {bundle.session.circuit_short_name.toUpperCase()} · {bundle.session.session_name.toUpperCase()}
+        <div className="sidebar-footer">
+          <button className="session-pill-btn" onClick={() => setSessionModalOpen(true)}>
+            <span style={{ fontSize: 10.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+              <span>{bundle.session.year} · {bundle.session.session_name}</span>
+              <span>Switch</span>
+            </span>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>
+              {bundle.session.country_name}
+            </span>
+            <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+              {bundle.session.circuit_short_name}
+            </span>
+          </button>
         </div>
-      </div>
+      </aside>
 
-      {/* ---------- MAIN WORKSPACE ---------- */}
-      <main className="main-container">
-        {loadingSession && (
-          <div className="loading-banner">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="mono" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, color: '#7dd3fc' }}>
-                <Loader2 size={14} className="spin" />
-                {loadStatus.label}
-              </span>
-              <span className="mono" style={{ fontSize: 11, color: '#9aa5bb' }}>{loadStatus.pct}%</span>
-            </div>
-            <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${loadStatus.pct}%` }} />
-            </div>
+      {/* ---------- RIGHT WORKSPACE ---------- */}
+      <div className="workspace">
+        <header className="topbar">
+          <div className="topbar-title-group">
+            <span className="topbar-title">{ROUTE_META[activeTab].title}</span>
+            <span className="topbar-subtitle">
+              {bundle.session.year} {bundle.session.country_name} GP · {ROUTE_META[activeTab].subtitle}
+            </span>
           </div>
-        )}
 
-        {apiError && (
-          <div
-            className="mono"
-            style={{
-              padding: '10px 14px',
-              borderRadius: 10,
-              background: 'rgba(239,68,68,0.12)',
-              border: '1px solid rgba(239,68,68,0.4)',
-              color: '#fca5a5',
-              fontSize: 12,
-              marginBottom: 14,
-            }}
-          >
-            {apiError}
-          </div>
-        )}
-
-        {/* Driver & Lap Selector Bar */}
-        {driverA && driverB && (
-          <div className="driver-bar">
-            {/* Driver A */}
-            <div className="driver-picker" style={{ borderColor: `${colorA}88` }}>
-              <span className="driver-picker-swatch" style={{ background: colorA }} />
-              {getDriverAvatar(driverA) && (
-                <img src={getDriverAvatar(driverA)!} alt={driverA.full_name} className="driver-avatar-sm" />
-              )}
-              <select
-                value={driverANum}
-                onChange={(e) => setDriverANum(Number(e.target.value))}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#fff',
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 17,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  outline: 'none',
-                }}
-              >
-                {bundle.drivers.map((d) => (
-                  <option key={d.driver_number} value={d.driver_number} style={{ background: '#10131c', color: '#fff' }}>
-                    #{d.driver_number} {d.name_acronym} — {d.last_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <span className="vs-pill">VS</span>
-
-            {/* Driver B */}
-            <div className="driver-picker" style={{ borderColor: `${colorB}88` }}>
-              <span className="driver-picker-swatch" style={{ background: colorB }} />
-              {getDriverAvatar(driverB) && (
-                <img src={getDriverAvatar(driverB)!} alt={driverB.full_name} className="driver-avatar-sm" />
-              )}
-              <select
-                value={driverBNum}
-                onChange={(e) => setDriverBNum(Number(e.target.value))}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#fff',
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 17,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  outline: 'none',
-                }}
-              >
-                {bundle.drivers.map((d) => (
-                  <option key={d.driver_number} value={d.driver_number} style={{ background: '#10131c', color: '#fff' }}>
-                    #{d.driver_number} {d.name_acronym} — {d.last_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Lap Stepper */}
-            <div className="lap-stepper">
-              <button
-                className="icon-btn"
-                onClick={() => setSelectedLap((l) => Math.max(1, l - 1))}
-                disabled={selectedLap <= 1}
-                style={{ padding: '5px 7px', border: 'none' }}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span className="mono" style={{ fontSize: 12, fontWeight: 700, minWidth: 66, textAlign: 'center' }}>
-                LAP {selectedLap}/{maxLap}
+          <div className="topbar-actions">
+            {loadingPart && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
+                <Loader2 size={13} className="spin" />
+                <span>Syncing…</span>
               </span>
-              <button
-                className="icon-btn"
-                onClick={() => setSelectedLap((l) => Math.min(maxLap, l + 1))}
-                disabled={selectedLap >= maxLap}
-                style={{ padding: '5px 7px', border: 'none' }}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-
+            )}
             <button
               className="icon-btn"
-              onClick={() => handleJumpFastestLap(driverANum)}
-              title={`Jump to ${driverA.name_acronym}'s fastest lap`}
+              onClick={() => setSessionModalOpen(true)}
+              style={{ padding: '6px 12px' }}
+              title="Switch Grand Prix or Season"
             >
-              <Trophy size={13} color="#a855f7" />
-              <span>{driverA.name_acronym} BEST</span>
+              <span>{bundle.session.year} {bundle.session.country_name}</span>
             </button>
-
-            <div className="mono" style={{ fontSize: 11, color: '#9aa5bb', display: 'flex', gap: 10 }}>
-              <span>
-                <strong style={{ color: colorA }}>{driverA.name_acronym}</strong> {formatLapTime(lapA?.lap_duration)}
-              </span>
-              <span>
-                <strong style={{ color: colorB }}>{driverB.name_acronym}</strong> {formatLapTime(lapB?.lap_duration)}
-              </span>
-            </div>
-
-            {/* Iconic bundled instant presets on Austria 2024 */}
-            {bundle.session.session_key === 9550 && (
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
-                {SNAPSHOT_PRESETS.map((p) => (
-                  <button
-                    key={p.label}
-                    className={`preset-chip ${p.hot ? 'hot' : ''}`}
-                    onClick={() => {
-                      setDriverANum(p.a);
-                      setDriverBNum(p.b);
-                      setSelectedLap(p.lap);
-                      handleSeek(0);
-                      setActiveTab('battle');
-                    }}
-                  >
-                    {p.hot && <Flame size={10} style={{ display: 'inline', marginRight: 3, verticalAlign: -1 }} />}
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <button
+              className="icon-btn"
+              onClick={() => setCmdOpen(true)}
+              title="Quick jump (Cmd+K)"
+              style={{ padding: '6px 12px' }}
+            >
+              <Search size={13} />
+              <span>Search</span>
+              <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 2 }}>⌘K</span>
+            </button>
           </div>
-        )}
+        </header>
 
-        {/* ---------- TAB 1: TELEMETRY BATTLE ---------- */}
-        {activeTab === 'battle' && driverA && driverB && (
-          <>
-            {loadingTel && (
-              <div className="loading-banner" style={{ borderColor: 'rgba(168,85,247,0.4)' }}>
-                <span className="mono" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, color: '#d8b4fe' }}>
+        <main className="main-container">
+          {loadingSession && (
+            <div className="loading-banner">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Loader2 size={14} className="spin" />
-                  Downloading high-frequency car_data &amp; GPS telemetry for Lap {selectedLap}...
+                  {loadStatus.label}
                 </span>
+                <span className="mono" style={{ color: 'var(--text-muted)' }}>{loadStatus.pct}%</span>
               </div>
-            )}
-
-            {telError && !aligned && (
-              <div className="panel empty-state">
-                <p style={{ color: '#fca5a5' }}>{telError}</p>
-                <p className="mono" style={{ fontSize: 11, color: '#64748b' }}>
-                  Try a different lap or switch back to Austria 2024 snapshot presets.
-                </p>
+              <div className="progress-track">
+                <div className="progress-fill" style={{ width: `${loadStatus.pct}%` }} />
               </div>
-            )}
+            </div>
+          )}
 
-            {aligned && sampleA && sampleB ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="battle-grid">
-                  {/* Left: Track Map + Playback Bar */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                    <TrackMapCanvas
-                      aligned={aligned}
-                      driverA={driverA}
-                      driverB={driverB}
-                      colorA={colorA}
-                      colorB={colorB}
-                      cursorIdx={curIdxClamped}
-                      onSeekIdx={handleSeek}
-                      colorMode={trackColorMode}
-                      onColorModeChange={setTrackColorMode}
-                      circuitName={bundle.session.circuit_short_name}
-                      onInspectCorner={(cornerNum) => {
-                        setSelectedCornerNum(cornerNum);
-                        setActiveTab('corners');
-                      }}
-                    />
-                    <div className="playback-bar">
-                      <button
-                        className="icon-btn primary"
-                        onClick={() => setIsPlaying((p) => !p)}
-                        title="Space bar toggles play/pause"
-                      >
-                        {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-                        <span>{isPlaying ? 'PAUSE' : 'PLAY'}</span>
-                      </button>
-                      <button
-                        className="icon-btn"
-                        onClick={() => handleSeek(0)}
-                        title="Reset to start/finish line"
-                      >
-                        <RotateCcw size={13} />
-                      </button>
-                      <input
-                        type="range"
-                        className="scrubber-range"
-                        min={0}
-                        max={aligned.samplesA.length - 1}
-                        value={curIdxClamped}
-                        onChange={(e) => handleSeek(Number(e.target.value))}
-                      />
-                      <div className="pill-group">
-                        {[0.5, 1, 2, 4].map((sp) => (
-                          <button
-                            key={sp}
-                            className={`pill-btn ${playSpeed === sp ? 'active' : ''}`}
-                            onClick={() => setPlaySpeed(sp)}
-                          >
-                            {sp}x
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        className={`icon-btn ${audioOn ? 'active' : ''}`}
-                        onClick={toggleEngineAudio}
-                        title={`Toggle live F1 V6 engine synth (${driverA.name_acronym} RPM/throttle)`}
-                        style={{ padding: '6px 9px' }}
-                      >
-                        {audioOn ? <Volume2 size={13} color="#4ade80" /> : <VolumeX size={13} />}
-                        <span>{audioOn ? 'SFX' : 'MUTE'}</span>
-                      </button>
-                      <span className="mono" style={{ fontSize: 11, color: '#9aa5bb', minWidth: 52, textAlign: 'right' }}>
-                        {sampleA.elapsed.toFixed(1)}s
-                      </span>
-                    </div>
-                  </div>
+          {apiError && (
+            <div className="panel" style={{ marginBottom: 16, borderColor: 'rgba(255,59,48,0.35)', color: '#ff9f99', fontSize: 13 }}>
+              {apiError}
+            </div>
+          )}
 
-                  {/* Right: Live Twin F1 Car X-Ray Rig */}
-                  <div className="panel panel-carbon" style={{ padding: 12 }}>
-                    <div className="panel-header" style={{ marginBottom: 8 }}>
-                      <div>
-                        <div className="panel-title">
-                          <span className="accent-bar" />
-                          <span>Live Twin Car X-Ray</span>
-                        </div>
-                        <div className="panel-sub">Steering · Brake glow · DRS flap · G-Force · Shift LEDs</div>
-                      </div>
-                      <span className="mono" style={{ fontSize: 10, color: '#64748b' }}>
-                        LAP {selectedLap}
-                      </span>
-                    </div>
-                    <CarXRayHUD
-                      driverA={driverA}
-                      driverB={driverB}
-                      colorA={colorA}
-                      colorB={colorB}
-                      sampleA={sampleA}
-                      sampleB={sampleB}
-                      deltaSec={curDelta}
-                      compoundA={compA.compound}
-                      compoundB={compB.compound}
-                      ageA={compA.age}
-                      ageB={compB.age}
-                      hasDrsData={aligned.hasDrsData}
-                    />
-                  </div>
+          {/* Contextual Driver & Lap Bar (hidden on Overview & Control so they stay serene) */}
+          {showDriverBar && driverA && driverB && (
+            <div className="driver-bar">
+              <div className="driver-picker" style={{ borderColor: `${colorA}55` }}>
+                {getDriverAvatar(driverA) && (
+                  <img src={getDriverAvatar(driverA)!} alt={driverA.name_acronym} loading="lazy" decoding="async" className="driver-avatar-sm" />
+                )}
+                <select
+                  value={driverANum}
+                  onChange={(e) => setDriverANum(Number(e.target.value))}
+                  style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', outline: 'none' }}
+                >
+                  {bundle.drivers.map((d) => (
+                    <option key={d.driver_number} value={d.driver_number} style={{ background: '#141418', color: '#fff' }}>
+                      {d.name_acronym} · {d.last_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <span className="vs-pill">vs</span>
+
+              <div className="driver-picker" style={{ borderColor: `${colorB}55` }}>
+                {getDriverAvatar(driverB) && (
+                  <img src={getDriverAvatar(driverB)!} alt={driverB.name_acronym} loading="lazy" decoding="async" className="driver-avatar-sm" />
+                )}
+                <select
+                  value={driverBNum}
+                  onChange={(e) => setDriverBNum(Number(e.target.value))}
+                  style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', outline: 'none' }}
+                >
+                  {bundle.drivers.map((d) => (
+                    <option key={d.driver_number} value={d.driver_number} style={{ background: '#141418', color: '#fff' }}>
+                      {d.name_acronym} · {d.last_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="lap-stepper">
+                <button
+                  className="icon-btn"
+                  onClick={() => setSelectedLap((l) => Math.max(1, l - 1))}
+                  disabled={selectedLap <= 1}
+                  style={{ padding: 5, border: 'none', background: 'transparent' }}
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <span className="mono" style={{ fontSize: 12, fontWeight: 600, minWidth: 68, textAlign: 'center' }}>
+                  Lap {selectedLap}/{maxLap}
+                </span>
+                <button
+                  className="icon-btn"
+                  onClick={() => setSelectedLap((l) => Math.min(maxLap, l + 1))}
+                  disabled={selectedLap >= maxLap}
+                  style={{ padding: 5, border: 'none', background: 'transparent' }}
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+
+              <button className="icon-btn" onClick={() => handleJumpFastestLap(driverANum)} style={{ padding: '6px 12px' }}>
+                <Trophy size={13} color="#a855f7" />
+                <span>Best</span>
+              </button>
+
+              {lapA?.lap_duration && lapB?.lap_duration && (
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)', display: 'flex', gap: 10 }}>
+                  <span><strong style={{ color: colorA }}>{driverA.name_acronym}</strong> {formatLapTime(lapA.lap_duration)}</span>
+                  <span><strong style={{ color: colorB }}>{driverB.name_acronym}</strong> {formatLapTime(lapB.lap_duration)}</span>
                 </div>
+              )}
 
-                {/* Bottom: Full-width Synchronized Telemetry Traces */}
-                <TelemetryCharts
+              {bundle.session.session_key === 9550 && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
+                  {AUSTRIA_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      className={`preset-chip ${p.hot ? 'hot' : ''}`}
+                      onClick={() => {
+                        setDriverANum(p.a);
+                        setDriverBNum(p.b);
+                        setSelectedLap(p.lap);
+                      }}
+                    >
+                      {p.hot && <Flame size={11} />}
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ---------- LAZY-LOADED ROUTES ---------- */}
+          <Suspense fallback={<ViewSkeleton />}>
+            {activeTab === 'overview' && (
+              <OverviewView
+                bundle={bundle}
+                onNavigate={setActiveTab}
+                onOpenPreset={(a, b, lap) => {
+                  setDriverANum(a);
+                  setDriverBNum(b);
+                  setSelectedLap(lap);
+                  setActiveTab('battle');
+                }}
+              />
+            )}
+
+            {activeTab === 'battle' && driverA && driverB && (
+              aligned ? (
+                <BattleView
                   aligned={aligned}
                   driverA={driverA}
                   driverB={driverB}
                   colorA={colorA}
                   colorB={colorB}
-                  cursorIdx={curIdxClamped}
-                  onSeekIdx={handleSeek}
+                  circuitName={bundle.session.circuit_short_name}
+                  selectedLap={selectedLap}
+                  compA={compA}
+                  compB={compB}
+                  onInspectCorner={(cornerNum) => {
+                    setSelectedCornerNum(cornerNum);
+                    setActiveTab('corners');
+                  }}
                 />
-              </div>
-            ) : (
-              !loadingTel &&
-              !telError && (
-                <div className="panel empty-state">
-                  <Loader2 size={22} className="spin" color="#38bdf8" />
-                  <p>Aligning high-frequency telemetry samples…</p>
-                </div>
+              ) : (
+                <ViewSkeleton
+                  label={
+                    telError ||
+                    (loadingTel ? `Fetching telemetry for Lap ${selectedLap}…` : `Loading Lap ${selectedLap} data…`)
+                  }
+                />
               )
             )}
-          </>
-        )}
 
-        {/* ---------- TAB 2: CORNER-BY-CORNER RACING LINE LAB ---------- */}
-        {activeTab === 'corners' && driverA && driverB && (
-          aligned ? (
-            <CornerLabView
-              aligned={aligned}
-              driverA={driverA}
-              driverB={driverB}
-              colorA={colorA}
-              colorB={colorB}
-              selectedLap={selectedLap}
-              initialCornerNumber={selectedCornerNum}
-            />
-          ) : (
-            <div className="panel empty-state">
-              {loadingTel ? (
-                <>
-                  <Loader2 size={22} className="spin" color="#38bdf8" />
-                  <p>Loading high-frequency telemetry for Lap {selectedLap}…</p>
-                </>
+            {activeTab === 'corners' && driverA && driverB && (
+              aligned ? (
+                <div className="view-enter">
+                  <CornerLabView
+                    aligned={aligned}
+                    driverA={driverA}
+                    driverB={driverB}
+                    colorA={colorA}
+                    colorB={colorB}
+                    selectedLap={selectedLap}
+                    initialCornerNumber={selectedCornerNum}
+                  />
+                </div>
               ) : (
-                <p>{telError || 'Select a lap with GPS & car telemetry data to analyze corners.'}</p>
-              )}
-            </div>
-          )
-        )}
+                <ViewSkeleton label={telError || `Loading Lap ${selectedLap} corner data…`} />
+              )
+            )}
 
-        {/* ---------- TAB 3: FULL-GRID 20-CAR REPLAY ---------- */}
-        {activeTab === 'replay' && (
-          <RaceReplayView
-            bundle={bundle}
-            driverANum={driverANum}
-            driverBNum={driverBNum}
-            onSelectPair={(a, b, lap) => {
-              setDriverANum(a);
-              setDriverBNum(b);
-              setSelectedLap(Math.min(maxLap, Math.max(1, lap)));
-              setActiveTab('battle');
-            }}
-          />
-        )}
+            {activeTab === 'replay' && (
+              bundle.loadedParts?.laps ? (
+                <div className="view-enter">
+                  <RaceReplayView
+                    bundle={bundle}
+                    driverANum={driverANum}
+                    driverBNum={driverBNum}
+                    onSelectPair={(a, b, lap) => {
+                      setDriverANum(a);
+                      setDriverBNum(b);
+                      setSelectedLap(Math.min(maxLap, Math.max(1, lap)));
+                      setActiveTab('battle');
+                    }}
+                  />
+                </div>
+              ) : (
+                <ViewSkeleton label="Loading race timing…" />
+              )
+            )}
 
-        {/* ---------- TAB 3: STRATEGY & TYRES ---------- */}
-        {activeTab === 'strategy' && (
-          <StrategyView bundle={bundle} driverANum={driverANum} driverBNum={driverBNum} />
-        )}
+            {activeTab === 'strategy' && (
+              bundle.loadedParts?.laps && bundle.loadedParts?.strategy ? (
+                <div className="view-enter">
+                  <StrategyView bundle={bundle} driverANum={driverANum} driverBNum={driverBNum} />
+                </div>
+              ) : (
+                <ViewSkeleton label="Loading strategy & tyre stints…" />
+              )
+            )}
 
-        {/* ---------- TAB 4: HEAD-TO-HEAD & SECTORS ---------- */}
-        {activeTab === 'h2h' && driverA && driverB && (
-          <HeadToHeadView
-            bundle={bundle}
-            driverA={driverA}
-            driverB={driverB}
-            colorA={colorA}
-            colorB={colorB}
-            selectedLap={selectedLap}
-            onJumpToLap={(lap) => {
-              setSelectedLap(lap);
-              handleSeek(0);
-              setActiveTab('battle');
-            }}
-          />
-        )}
+            {activeTab === 'h2h' && driverA && driverB && (
+              bundle.loadedParts?.laps ? (
+                <div className="view-enter">
+                  <HeadToHeadView
+                    bundle={bundle}
+                    driverA={driverA}
+                    driverB={driverB}
+                    colorA={colorA}
+                    colorB={colorB}
+                    selectedLap={selectedLap}
+                    onJumpToLap={(lap) => {
+                      setSelectedLap(lap);
+                      setActiveTab('battle');
+                    }}
+                  />
+                </div>
+              ) : (
+                <ViewSkeleton label="Loading sector comparisons…" />
+              )
+            )}
 
-        {/* ---------- TAB 5: RACE CONTROL & RADIO ---------- */}
-        {activeTab === 'control' && <RaceControlView bundle={bundle} />}
-      </main>
+            {activeTab === 'control' && (
+              bundle.loadedParts?.events ? (
+                <div className="view-enter">
+                  <RaceControlView bundle={bundle} />
+                </div>
+              ) : (
+                <ViewSkeleton label="Loading race control & team radio…" />
+              )
+            )}
+          </Suspense>
+        </main>
+      </div>
+
+      <SessionModal
+        open={sessionModalOpen}
+        onClose={() => setSessionModalOpen(false)}
+        currentSession={bundle.session}
+        onSelectSession={handleSelectSession}
+      />
 
       <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
         drivers={bundle.drivers}
         isAustria2024={bundle.session.session_key === 9550}
-        onTab={(t) => setActiveTab(t)}
+        onTab={setActiveTab}
         onPreset={(a, b, lap) => {
           setDriverANum(a);
           setDriverBNum(b);
           setSelectedLap(lap);
-          handleSeek(0);
           setActiveTab('battle');
         }}
         onPickDriverA={(drv) => {

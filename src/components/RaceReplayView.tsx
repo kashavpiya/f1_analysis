@@ -267,7 +267,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
     canvas.style.height = `${dims.h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = '#070a11';
+    ctx.fillStyle = '#0b0b0e';
     ctx.fillRect(0, 0, dims.w, dims.h);
 
     // Subtle grid
@@ -305,7 +305,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
     ctx.strokeStyle = activeFlag ? hexToRgba(activeFlag.color, 0.35) : '#1e2538';
     ctx.lineWidth = 22;
     ctx.stroke();
-    ctx.strokeStyle = '#0c1018';
+    ctx.strokeStyle = '#101014';
     ctx.lineWidth = 15;
     ctx.stroke();
     ctx.strokeStyle = activeFlag ? activeFlag.color : 'rgba(148,163,184,0.32)';
@@ -417,7 +417,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
           )}
         </div>
 
-        <div ref={wrapRef} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid #1e2536' }}>
+        <div ref={wrapRef} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
           <canvas ref={canvasRef} style={{ display: 'block', width: '100%' }} />
 
           {/* Live Overtake Feed Toast (positioned bottom-right above RC bar so it clears Turn 2) */}
@@ -444,7 +444,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
                   >
                     <Zap size={11} color="#facc15" />
                     <strong style={{ color: normalizeColor(a.team_colour) }}>{a.name_acronym}</strong>
-                    <span style={{ color: '#9aa5bb' }}>passed</span>
+                    <span style={{ color: '#a1a1aa' }}>passed</span>
                     <strong style={{ color: normalizeColor(b.team_colour) }}>{b.name_acronym}</strong>
                     <span style={{ color: '#e2e8f0' }}>for P{ov.position}</span>
                   </div>
@@ -515,7 +515,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
               </button>
             ))}
           </div>
-          <span className="mono" style={{ fontSize: 11, color: '#9aa5bb' }}>
+          <span className="mono" style={{ fontSize: 11, color: '#a1a1aa' }}>
             {Math.floor(raceTimeSec / 60)}:{String(Math.floor(raceTimeSec % 60)).padStart(2, '0')}
           </span>
         </div>
@@ -549,7 +549,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
                   borderRadius: 7,
                   border: `1px solid ${isHighlighted ? st.color : 'rgba(255,255,255,0.04)'}`,
                   background: isHighlighted ? hexToRgba(st.color, 0.14) : 'rgba(255,255,255,0.02)',
-                  color: st.retired ? '#64748b' : '#f1f5f9',
+                  color: st.retired ? '#71717a' : '#f1f5f9',
                   cursor: 'pointer',
                   textAlign: 'left',
                   fontFamily: 'inherit',
@@ -563,7 +563,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
                   <span className="display" style={{ fontSize: 15, fontWeight: 800 }}>
                     {st.driver.name_acronym}
                   </span>
-                  <span className="mono" style={{ fontSize: 9.5, color: '#64748b' }}>
+                  <span className="mono" style={{ fontSize: 9.5, color: '#71717a' }}>
                     #{st.driver.driver_number}
                   </span>
                   {onPit && (
@@ -575,7 +575,7 @@ export const RaceReplayView: React.FC<RaceReplayViewProps> = ({
                 <span className="tyre-ring" style={{ color: cMeta.ring, width: 19, height: 19, fontSize: 10 }}>
                   {cMeta.short}
                 </span>
-                <span className="mono" style={{ fontSize: 10.5, textAlign: 'right', color: st.pos === 1 ? '#a855f7' : '#9aa5bb' }}>
+                <span className="mono" style={{ fontSize: 10.5, textAlign: 'right', color: st.pos === 1 ? '#a855f7' : '#a1a1aa' }}>
                   {st.retired ? 'DNF' : st.pos === 1 ? 'LEADER' : formatDelta(st.gapSec, true)}
                 </span>
               </button>
