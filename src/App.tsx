@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ChevronLeft,
@@ -20,6 +20,7 @@ import type { AppTab, DriverLapTelemetry, OpenF1Session, SessionBundle } from '.
 import {
   ensureBundlePart,
   fetchDriverLapTelemetry,
+  fetchLatestRaceSession,
   fetchSessionCore,
   loadSnapshotCore,
 } from './services/openf1';
@@ -117,6 +118,7 @@ export const App: React.FC = () => {
   const [telemetryMap, setTelemetryMap] = useState<Record<string, DriverLapTelemetry>>({});
   const [loadingTel, setLoadingTel] = useState(false);
   const [telError, setTelError] = useState<string | null>(null);
+  const userPickedSessionRef = useRef(false);
 
   const setActiveTab = useCallback((tab: AppTab) => {
     setActiveTabState(tab);
@@ -145,38 +147,84 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Instant first paint: fetch ONLY tiny 4.7 KB gzipped core.json!
+  // Instant first paint from latest completed Race (falling back to bundled snapshot if offline)
   useEffect(() => {
     let cancelled = false;
-    loadSnapshotCore()
-      .then((core) => {
-        if (cancelled) return;
-        setBundle(core);
-        // Idle prefetch BattleView chunk + laps/strategy so clicking Telemetry feels 0ms!
-        const ric = (globalThis as typeof globalThis & { requestIdleCallback?: (fn: () => void) => number }).requestIdleCallback;
-        const idle = (cb: () => void) => (ric ? ric(cb) : globalThis.setTimeout(cb, 450));
-        idle(() => {
-          void import('./components/BattleView');
-          void Promise.all([
-            ensureBundlePart(core, 'laps'),
-            ensureBundlePart(core, 'strategy'),
-          ]).then(([lapsPatch, stratPatch]) => {
-            if (cancelled) return;
-            setBundle((prev) => {
-              if (!prev || prev.session.session_key !== core.session.session_key) return prev;
-              return {
-                ...prev,
-                ...lapsPatch,
-                ...stratPatch,
-                loadedParts: { ...prev.loadedParts, ...lapsPatch.loadedParts, ...stratPatch.loadedParts },
-              };
+
+    const applySessionDefaults = (next: SessionBundle) => {
+      const sortedRes = [...next.results].sort((a, b) => (a.position ?? 99) - (b.position ?? 99));
+      const dA = sortedRes[0]?.driver_number ?? next.drivers[0]?.driver_number ?? 1;
+      const dB = sortedRes[1]?.driver_number ?? next.drivers[1]?.driver_number ?? 4;
+      setDriverANum(dA);
+      setDriverBNum(dB);
+      const cached = Object.keys(next.telemetry);
+      if (cached.length > 0) {
+        const [, ln] = cached[0].split('_').map(Number);
+        setSelectedLap(ln > 0 ? ln : 10);
+      } else if (next.laps.length > 0) {
+        const maxL = Math.max(2, ...next.laps.map((l) => l.lap_number));
+        setSelectedLap(Math.min(10, Math.max(2, Math.floor(maxL * 0.4))));
+      }
+    };
+
+    const boot = async () => {
+      // 1) Try latest completed Grand Prix race from OpenF1 (cached in IndexedDB for instant repeat visits!)
+      try {
+        setLoadingSession(true);
+        setLoadStatus({ label: 'Finding latest completed Grand Prix…', pct: 12 });
+        const latest = await fetchLatestRaceSession();
+        if (latest && !cancelled && !userPickedSessionRef.current) {
+          const core = await fetchSessionCore(latest, (label, pct) => {
+            if (!cancelled) setLoadStatus({ label, pct });
+          });
+          if (!cancelled && !userPickedSessionRef.current) {
+            setBundle(core);
+            setTelemetryMap(core.telemetry);
+            applySessionDefaults(core);
+            setLoadingSession(false);
+            // Idle prefetch strategy/weather & BattleView chunk
+            const ric = (globalThis as typeof globalThis & { requestIdleCallback?: (fn: () => void) => number }).requestIdleCallback;
+            const idle = (cb: () => void) => (ric ? ric(cb) : globalThis.setTimeout(cb, 450));
+            idle(() => {
+              void import('./components/BattleView');
+              void ensureBundlePart(core, 'strategy')
+                .then((stratPatch) => {
+                  if (cancelled) return;
+                  setBundle((prev) =>
+                    prev && prev.session.session_key === core.session.session_key
+                      ? { ...prev, ...stratPatch, loadedParts: { ...prev.loadedParts, ...stratPatch.loadedParts } }
+                      : prev
+                  );
+                })
+                .catch(() => {});
             });
-          }).catch(() => {});
-        });
-      })
-      .catch((err) => {
-        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load initial session');
-      });
+            return;
+          }
+        }
+      } catch {
+        // Fall through cleanly to bundled 2024 Austria snapshot if offline
+      }
+
+      // 2) Offline / fallback: instant bundled 2024 Austria GP snapshot
+      if (cancelled || userPickedSessionRef.current) {
+        setLoadingSession(false);
+        return;
+      }
+      try {
+        const snap = await loadSnapshotCore();
+        if (!cancelled && !userPickedSessionRef.current) {
+          setBundle(snap);
+          setLoadingSession(false);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadingSession(false);
+          setApiError(err instanceof Error ? err.message : 'Failed to load initial session');
+        }
+      }
+    };
+
+    void boot();
     return () => {
       cancelled = true;
     };
@@ -224,6 +272,7 @@ export const App: React.FC = () => {
   }, [activeTab, bundle]);
 
   const handleSelectSession = async (target: OpenF1Session) => {
+    userPickedSessionRef.current = true;
     setLoadingSession(true);
     setApiError(null);
     setTelError(null);
@@ -357,7 +406,7 @@ export const App: React.FC = () => {
   if (!bundle) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg-canvas)' }}>
-        <ViewSkeleton label={apiError || 'Starting Apex…'} />
+        <ViewSkeleton label={apiError || loadStatus.label || 'Loading latest Grand Prix…'} />
       </div>
     );
   }
