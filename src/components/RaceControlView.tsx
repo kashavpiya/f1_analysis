@@ -1,9 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Radio, Flag, Zap, Volume2, Search, Play, Pause } from 'lucide-react';
 import type { SessionBundle } from '../types/f1';
 import { formatRaceClock, getFlagColor, hexToRgba, normalizeColor } from '../utils/f1Helpers';
-import { VoiceRadioRecorder } from './VoiceRadioRecorder';
-import { listVoiceClips, type VoiceRadioClip } from '../utils/voiceRadioStore';
 
 interface RaceControlViewProps {
   bundle: SessionBundle;
@@ -134,19 +132,6 @@ const RadioAudioPlayer: React.FC<{ src: string; color: string }> = ({ src, color
 export const RaceControlView: React.FC<RaceControlViewProps> = ({ bundle }) => {
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [query, setQuery] = useState('');
-  const [voiceClips, setVoiceClips] = useState<VoiceRadioClip[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    listVoiceClips()
-      .then((items) => {
-        if (!cancelled) setVoiceClips(items);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const drvMap = useMemo(
     () => new Map(bundle.drivers.map((d) => [d.driver_number, d])),
@@ -324,23 +309,9 @@ export const RaceControlView: React.FC<RaceControlViewProps> = ({ bundle }) => {
         </div>
 
         {radioClips.length === 0 ? (
-          <>
-            <VoiceRadioRecorder
-              sessionKey={bundle.session.session_key}
-              drivers={bundle.drivers}
-              clips={voiceClips}
-              onClipsChange={setVoiceClips}
-            />
-            <div className="empty-state" style={{ padding: '20px 12px' }}>No broadcast team radio clips available for this session.</div>
-          </>
+          <div className="empty-state">No team radio clips available for this session.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 620, overflowY: 'auto' }}>
-            <VoiceRadioRecorder
-              sessionKey={bundle.session.session_key}
-              drivers={bundle.drivers}
-              clips={voiceClips}
-              onClipsChange={setVoiceClips}
-            />
             {radioClips.map((tr, i) => {
               const drv = drvMap.get(tr.driver_number);
               const col = normalizeColor(drv?.team_colour, '#38bdf8');
